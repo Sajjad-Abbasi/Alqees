@@ -14,20 +14,22 @@ document.addEventListener("DOMContentLoaded", () => {
          ${delivery === null ? `<p class="muted">The delivery charge has not been set yet, so it is not included above.</p>` : ""}`;
   }
   const profile = getProfile();
-  if (profile){ $("#fullName").value = profile.name || ""; $("#phone").value = profile.phone || ""; $("#city").value = profile.city || ""; }
+  if (profile){ $("#fullName").value = profile.name || ""; $("#phone").value = profile.phone || ""; $("#city").value = profile.city || ""; const em = $("#email"); if (em) em.value = profile.email || ""; }
   function setValid(id, ok){ $("#" + id).closest(".field").classList.toggle("invalid", !ok); return ok; }
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const customer = {
       name: $("#fullName").value.trim(), phone: $("#phone").value.trim(),
-      city: $("#city").value.trim(), address: $("#address").value.trim(), note: $("#orderNote").value.trim()
+      city: $("#city").value.trim(), address: $("#address").value.trim(), note: $("#orderNote").value.trim(),
+      email: ($("#email") ? $("#email").value.trim() : "")
     };
     const digits = customer.phone.replace(/\D/g, "");
     const checks = [
       setValid("fullName", customer.name.length >= 3),
       setValid("phone", digits.length >= 10 && digits.length <= 15),
       setValid("city", customer.city.length >= 2),
-      setValid("address", customer.address.length >= 10)
+      setValid("address", customer.address.length >= 10),
+      setValid("email", !customer.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email))
     ];
     if (checks.includes(false)){ $(".field.invalid input, .field.invalid textarea")?.focus(); return; }
     const cart = getCart(); if (!cart.length) return;
@@ -54,6 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) { order.cloudSaved = false; }
     const list = getOrders(); const saved = list.find(o => o.id === order.id);
     if (saved){ saved.cloudSaved = order.cloudSaved; saved.trackingSaved = order.trackingSaved; saveOrders(list); }
+    if (order.cloudSaved && typeof sendOrderEmail === "function") await sendOrderEmail(order, "Pending");
     saveCart([]); updateCartCount(); renderCart();
     location.href = "../SuccessPage/SuccessPage.html?order=" + encodeURIComponent(order.id);
   });

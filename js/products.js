@@ -18,7 +18,12 @@
 const ALQEES_CONFIG = {
   storeName: "ALQEES",
   // Fill these only with real, public business details. Empty means hidden.
-  whatsappNumber: "",          // Example format only: 923001234567
+  // Placeholder number shown in the top bar for now.
+  // Replace with real WhatsApp number before launch (format: 923001234567).
+  whatsappNumber: "0300 0000000",
+  // Customer confirmation email (EmailJS free tier). Leave empty to
+  // disable. See docs/EMAIL-SETUP.md for how to fill these three values.
+  emailjs: { publicKey: "", serviceId: "", templateId: "" },
   businessEmail: "",
   instagramUrl: "",
   facebookUrl: "",

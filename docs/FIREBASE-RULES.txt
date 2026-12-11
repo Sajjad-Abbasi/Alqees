@@ -22,6 +22,12 @@ What these rules do
 - messages/{messageId}: anyone may create a valid contact message;
   only the owner can read, update or delete messages.
 
+NOTE (Dec 2026 email update): customer map now includes 'email'
+(string, max 120 chars, empty allowed for guest checkout). Publish
+these updated rules BEFORE or together with the website package that
+adds the checkout email field, otherwise new orders will be rejected.
+Tracking documents still contain no email or personal details.
+
 ----- COPY FROM HERE -----
 rules_version = '2';
 service cloud.firestore {
@@ -74,9 +80,9 @@ service cloud.firestore {
         && validDelivery(request.resource.data)
         && request.resource.data.customer is map
         && request.resource.data.customer.keys().hasAll(
-             ['name', 'phone', 'city', 'address', 'note'])
+             ['name', 'phone', 'city', 'address', 'note', 'email'])
         && request.resource.data.customer.keys().hasOnly(
-             ['name', 'phone', 'city', 'address', 'note'])
+             ['name', 'phone', 'city', 'address', 'note', 'email'])
         && request.resource.data.customer.name is string
         && request.resource.data.customer.name.size() >= 3
         && request.resource.data.customer.name.size() <= 100
@@ -90,7 +96,9 @@ service cloud.firestore {
         && request.resource.data.customer.address.size() >= 10
         && request.resource.data.customer.address.size() <= 500
         && request.resource.data.customer.note is string
-        && request.resource.data.customer.note.size() <= 500;
+        && request.resource.data.customer.note.size() <= 500
+        && request.resource.data.customer.email is string
+        && request.resource.data.customer.email.size() <= 120;
       allow get, list, update, delete: if isOwner();
     }
 

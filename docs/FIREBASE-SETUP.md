@@ -111,9 +111,9 @@ service cloud.firestore {
         && validDelivery(request.resource.data)
         && request.resource.data.customer is map
         && request.resource.data.customer.keys().hasAll(
-             ['name', 'phone', 'city', 'address', 'note'])
+             ['name', 'phone', 'city', 'address', 'note', 'email'])
         && request.resource.data.customer.keys().hasOnly(
-             ['name', 'phone', 'city', 'address', 'note'])
+             ['name', 'phone', 'city', 'address', 'note', 'email'])
         && request.resource.data.customer.name is string
         && request.resource.data.customer.name.size() >= 3
         && request.resource.data.customer.name.size() <= 100
@@ -127,7 +127,9 @@ service cloud.firestore {
         && request.resource.data.customer.address.size() >= 10
         && request.resource.data.customer.address.size() <= 500
         && request.resource.data.customer.note is string
-        && request.resource.data.customer.note.size() <= 500;
+        && request.resource.data.customer.note.size() <= 500
+        && request.resource.data.customer.email is string
+        && request.resource.data.customer.email.size() <= 120;
       allow get, list, update, delete: if isOwner();
     }
 

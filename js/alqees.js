@@ -165,6 +165,76 @@ function closePanels(unlock){
   const overlay = $("#overlay"); if (overlay) overlay.classList.remove("open");
   if (unlock !== false) document.body.classList.remove("locked");
 }
+
+/* --- WhatsApp top bar + customer confirmation email (EmailJS) --- */
+const WHATSAPP_PLACEHOLDER_DIGITS = ["03000000000", "923000000000"];
+function whatsappDigits(){ return String((typeof ALQEES_CONFIG !== "undefined" && ALQEES_CONFIG.whatsappNumber) || "").replace(/\D/g, ""); }
+function whatsappIsPlaceholder(){ const d = whatsappDigits(); return !d || WHATSAPP_PLACEHOLDER_DIGITS.includes(d); }
+function whatsappDisplay(){
+  const raw = String((typeof ALQEES_CONFIG !== "undefined" && ALQEES_CONFIG.whatsappNumber) || "").trim();
+  return raw || "0300 0000000";
+}
+const WHATSAPP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2Z"/></svg>';
+function buildTopBar(){
+  const bar = $(".announcement"); if (!bar) return;
+  const number = whatsappDisplay();
+  const numberHtml = whatsappIsPlaceholder()
+    ? `<span>${escapeHtml(number)}</span>`
+    : `<a href="https://wa.me/${whatsappDigits()}" target="_blank" rel="noopener">${escapeHtml(number)}</a>`;
+  const item = `<span class="announcement-item">${WHATSAPP_SVG}Order on WhatsApp: ${numberHtml} &nbsp;\u2022&nbsp; Cash on Delivery across Pakistan &nbsp;\u2022</span>`;
+  const track = `<div class="announcement-track" aria-hidden="true">${item.repeat(3)}</div>`;
+  bar.setAttribute("aria-label", `Order on WhatsApp: ${number}. Cash on Delivery across Pakistan.`);
+  bar.innerHTML = track + track;
+}
+function emailjsConfig(){
+  const c = (typeof ALQEES_CONFIG !== "undefined" && ALQEES_CONFIG.emailjs) || {};
+  return {publicKey: c.publicKey || "", serviceId: c.serviceId || "", templateId: c.templateId || ""};
+}
+function emailjsConfigured(){ const c = emailjsConfig(); return Boolean(c.publicKey && c.serviceId && c.templateId); }
+function orderEmailParams(order, status){
+  return {
+    to_email: (order.customer && order.customer.email) || "",
+    customer_name: (order.customer && order.customer.name) || "",
+    order_id: order.id,
+    order_total: money(order.total),
+    order_status: status || order.status || "Pending",
+    items_summary: (order.items || []).map(i => `${i.name} (Size: ${i.size} x ${i.qty})`).join(", ")
+  };
+}
+let emailjsSdkPromise = null;
+function loadEmailjsSdk(){
+  if (typeof emailjs !== "undefined") return Promise.resolve(emailjs);
+  if (!emailjsSdkPromise){
+    emailjsSdkPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js";
+      script.onload = () => resolve(emailjs);
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  return emailjsSdkPromise;
+}
+/* Sends a confirmation email if EmailJS is configured and the order has
+   an email address. Never throws and never blocks the order flow. */
+async function sendOrderEmail(order, status){
+  try {
+    if (!emailjsConfigured()) return false;
+    const params = orderEmailParams(order, status);
+    if (!params.to_email) return false;
+    const sdk = await loadEmailjsSdk();
+    const c = emailjsConfig();
+    sdk.init({publicKey: c.publicKey});
+    await Promise.race([
+      sdk.send(c.serviceId, c.templateId, params),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Email send timed out")), 6000))
+    ]);
+    return true;
+  } catch (error) {
+    console.warn("ALQEES confirmation email could not be sent.", error);
+    return false;
+  }
+}
 function applyConfig(){
   $$("[data-config-text]").forEach(el => {
     const value = ALQEES_CONFIG[el.dataset.configText];
@@ -174,8 +244,9 @@ function applyConfig(){
     const value = ALQEES_CONFIG[el.dataset.configLink];
     if (value) el.href = value; else el.remove();
   });
+  buildTopBar();
   const wa = $("#whatsappFloat");
-  if (wa){ if (ALQEES_CONFIG.whatsappNumber) wa.href = "https://wa.me/" + ALQEES_CONFIG.whatsappNumber.replace(/\D/g,"");
+  if (wa){ if (!whatsappIsPlaceholder()) wa.href = "https://wa.me/" + whatsappDigits();
     else wa.remove(); }
 }
 function orderSummaryHtml(order){
@@ -236,4 +307,4 @@ function initAlqees(){
   }));
 }
 if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", initAlqees);
-if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload};
+if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder};
