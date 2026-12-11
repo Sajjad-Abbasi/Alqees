@@ -16,6 +16,9 @@ document.addEventListener("DOMContentLoaded", () => {
   drawProfile();
   if (fb && fb.auth){
     fb.auth.onAuthStateChanged(async user => {
+      const ownerEmail = (typeof ALQEES_OWNER_EMAIL !== "undefined" ? ALQEES_OWNER_EMAIL : "").toLowerCase();
+      const adminBox = $("#ownerAdminBox");
+      if (adminBox) adminBox.hidden = !(user && ownerEmail && (user.email || "").toLowerCase() === ownerEmail);
       if (user){
         profile = Object.assign({}, profile || {}, {name: (profile && profile.name) || user.displayName || "", email: user.email || ""});
         if (fb.db){
