@@ -1,11 +1,11 @@
-# 👕 Future_Fits
+# 👕 Alqees
 
 A modern fashion e-commerce website built with HTML, CSS, JavaScript and Firebase.
 
-Future_Fits allows users to browse products, view product details, manage their cart, create accounts, and track their orders through a personal dashboard.
+Alqees allows users to browse products, view product details, manage their cart, create accounts, and track their orders through a personal dashboard.
 
 🚀 Live Demo:
-https://subhajit-beshra.github.io/Future_Fits/
+https://subhajit-beshra.github.io/Alqees/
 
 ---
 
@@ -85,7 +85,7 @@ A quick visual tour of the main application pages.
 ## 📂 Project Structure
 
 ```text
-    Future_Fits/
+    Alqees/
     │
     ├── assets/
     │   └── images/
@@ -158,5 +158,5 @@ A quick visual tour of the main application pages.
 Clone the repository:
 
 ```bash
-    git clone https://github.com/Subhajit-Beshra/Future_Fits.git
-    cd Future_Fits
+    git clone https://github.com/Subhajit-Beshra/Alqees.git
+    cd Alqees

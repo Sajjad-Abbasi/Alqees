@@ -14,50 +14,41 @@ elements.forEach(el => observer.observe(el));
 
 const products = document.querySelector(".products");
 
-Promise.all([
-fetch("https://dummyjson.com/products/category/mens-shirts?limit=3")
-.then(res => res.json()),
+// Alqees - Local products (no DummyJSON, works offline)
+const LOCAL_PRODUCTS = [
+  { id: 1, title: "Men's Cotton Kurta - White", price: 2499, thumbnail: "assests/images/men.webp" },
+  { id: 2, title: "Men's Printed T-Shirt - Black", price: 1299, thumbnail: "assests/images/tshirt.webp" },
+  { id: 3, title: "Women's Lawn Suit - 3 Piece", price: 3999, thumbnail: "assests/images/women.webp" },
+  { id: 4, title: "Women's Embroidered Kurti", price: 2799, thumbnail: "assests/images/clothing.webp" },
+  { id: 5, title: "Men's Slim Fit Jeans", price: 2999, thumbnail: "assests/images/clothing.webp" },
+  { id: 6, title: "Men's Cotton Trouser", price: 1999, thumbnail: "assests/images/men.webp" },
+  { id: 7, title: "Women's Palazzo Pant", price: 1799, thumbnail: "assests/images/women.webp" },
+  { id: 8, title: "Men's Running Shoes", price: 4499, thumbnail: "assests/images/footwear.webp" },
+  { id: 9, title: "Women's Flat Sandals", price: 1599, thumbnail: "assests/images/footwear.webp" },
+  { id: 10, title: "Men's Leather Wallet", price: 999, thumbnail: "assests/images/accessiories.webp" },
+  { id: 11, title: "Women's Hand Bag", price: 2499, thumbnail: "assests/images/accessiories.webp" },
+  { id: 12, title: "Unisex Hoodie - Winter", price: 2999, thumbnail: "assests/images/loveit.jpg" }
+];
 
-fetch("https://dummyjson.com/products/category/womens-dresses?limit=3")
-.then(res => res.json()),
-
-fetch("https://dummyjson.com/products/category/mens-shoes?limit=3")
-.then(res => res.json()),
-
-fetch("https://dummyjson.com/products/category/womens-shoes?limit=3")
-.then(res => res.json()),
-
-fetch("https://dummyjson.com/products/category/sunglasses?limit=3")
-.then(res => res.json()),
-
-fetch("https://dummyjson.com/products/category/womens-bags?limit=3")
-.then(res => res.json())
-])
-
-.then(data => {
-  const allProducts = data.flatMap(item => item.products);
-  console.log(allProducts);
-  allProducts.forEach(product => {
+if (products) {
+  LOCAL_PRODUCTS.forEach(product => {
     products.innerHTML += `
-
         <div class="card" data-id="${product.id}">
-
         <img src="${product.thumbnail}" width="150">
-
         <h3>${product.title}</h3>
-
-        <p>price: $${product.price}</p>
-
+        <p>Price: Rs. ${product.price.toLocaleString()}</p>
       </div>
     `;
   });
   document.querySelectorAll(".card").forEach(card => {
     card.addEventListener("click", () => {
       const id = card.dataset.id;
+      const selected = LOCAL_PRODUCTS.find(item => String(item.id) === String(id));
+      if (selected) localStorage.setItem("alqeesSelectedProduct", JSON.stringify(selected));
       window.location.href = `pages/Product/Product.html?id=${id}`;
     });
   });
-});
+}
 
 const showProduct = document.getElementById("showProduct");
 showProduct.addEventListener("click", () => {
