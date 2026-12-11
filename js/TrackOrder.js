@@ -9,10 +9,13 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const fb = typeof alqeesFirebase === "function" ? alqeesFirebase() : null;
       if (fb && fb.db && orderId){
-        const doc = await fb.db.collection("orders").doc(orderId).get();
+        /* Read only the public tracking document (no customer details in it)
+           and verify the phone by its SHA-256 hash. */
+        const doc = await fb.db.collection("tracking").doc(orderId).get();
         if (doc.exists){
           const data = doc.data();
-          if (data.customer && normalizePhone(data.customer.phone) === normalizePhone(phone)) order = data;
+          if (data.phoneHash && await phoneHash(phone) === data.phoneHash)
+            order = Object.assign({id: doc.id}, data);
         }
       }
     } catch (error) { order = null; }

@@ -1,0 +1,157 @@
+ALQEES Firestore security rules
+==============================
+Project: alqees-store (Firestore in Doha, Qatar - me-central1)
+
+HOW TO APPLY (owner only, together, before real orders)
+1. Open Firebase Console -> project alqees-store -> Firestore Database -> Rules.
+2. Replace ALL existing rules with everything between the two lines below.
+3. Click Publish.
+4. Immediately push the matching website package (security hardening) so the
+   live site and the rules change in the same sitting, then place a test
+   order and track it from another browser.
+
+What these rules do
+- orders/{orderId}: full order with customer name/phone/address.
+  Anyone may CREATE a valid new order (status must start as "Pending"),
+  but only the owner account can read, list, update or delete orders.
+- tracking/{orderId}: public tracking copy with status, items and totals
+  only, plus a SHA-256 hash of the phone number. No name, phone, city or
+  address is stored here. Anyone may create a valid tracking document and
+  read one by its exact order ID; only the owner can list/update/delete.
+- users/{userId}: a signed-in customer can access only their own profile.
+- messages/{messageId}: anyone may create a valid contact message;
+  only the owner can read, update or delete messages.
+
+----- COPY FROM HERE -----
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == "nwbsajjad@gmail.com";
+    }
+    function isValidOrderId(id) {
+      return id is string
+        && id.matches('^AQ-[0-9]{8}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$');
+    }
+    function validItems(items) {
+      return items is list && items.size() >= 1 && items.size() <= 20;
+    }
+    function validMoney(value) {
+      return value is number && value >= 0 && value < 10000000;
+    }
+    function validDelivery(data) {
+      return (data.deliveryCharge == null
+              || (data.deliveryCharge is number
+                  && data.deliveryCharge >= 0
+                  && data.deliveryCharge <= 100000))
+        && data.deliveryNote is string && data.deliveryNote.size() <= 200;
+    }
+
+    match /orders/{orderId} {
+      allow create: if isValidOrderId(orderId)
+        && request.resource.data.keys().hasAll([
+             'id', 'createdAt', 'status', 'customer', 'paymentMethod',
+             'items', 'subtotal', 'deliveryCharge', 'total',
+             'deliveryNote', 'cloudSaved', 'serverCreatedAt'])
+        && request.resource.data.keys().hasOnly([
+             'id', 'createdAt', 'status', 'customer', 'paymentMethod',
+             'items', 'subtotal', 'deliveryCharge', 'total',
+             'deliveryNote', 'cloudSaved', 'serverCreatedAt'])
+        && request.resource.data.id == orderId
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt.size() >= 10
+        && request.resource.data.createdAt.size() <= 40
+        && request.resource.data.serverCreatedAt is timestamp
+        && request.resource.data.paymentMethod is string
+        && request.resource.data.paymentMethod.size() <= 50
+        && request.resource.data.cloudSaved is bool
+        && validItems(request.resource.data.items)
+        && validMoney(request.resource.data.subtotal)
+        && validMoney(request.resource.data.total)
+        && validDelivery(request.resource.data)
+        && request.resource.data.customer is map
+        && request.resource.data.customer.keys().hasAll(
+             ['name', 'phone', 'city', 'address', 'note'])
+        && request.resource.data.customer.keys().hasOnly(
+             ['name', 'phone', 'city', 'address', 'note'])
+        && request.resource.data.customer.name is string
+        && request.resource.data.customer.name.size() >= 3
+        && request.resource.data.customer.name.size() <= 100
+        && request.resource.data.customer.phone is string
+        && request.resource.data.customer.phone.size() >= 10
+        && request.resource.data.customer.phone.size() <= 20
+        && request.resource.data.customer.city is string
+        && request.resource.data.customer.city.size() >= 2
+        && request.resource.data.customer.city.size() <= 60
+        && request.resource.data.customer.address is string
+        && request.resource.data.customer.address.size() >= 10
+        && request.resource.data.customer.address.size() <= 500
+        && request.resource.data.customer.note is string
+        && request.resource.data.customer.note.size() <= 500;
+      allow get, list, update, delete: if isOwner();
+    }
+
+    match /tracking/{orderId} {
+      allow create: if isOwner()
+        || (isValidOrderId(orderId)
+        && request.resource.data.keys().hasAll([
+             'id', 'status', 'items', 'subtotal', 'total',
+             'deliveryCharge', 'deliveryNote', 'paymentMethod',
+             'createdAt', 'serverCreatedAt', 'phoneHash'])
+        && request.resource.data.keys().hasOnly([
+             'id', 'status', 'items', 'subtotal', 'total',
+             'deliveryCharge', 'deliveryNote', 'paymentMethod',
+             'createdAt', 'serverCreatedAt', 'phoneHash'])
+        && !('customer' in request.resource.data)
+        && request.resource.data.id == orderId
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.phoneHash is string
+        && request.resource.data.phoneHash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt.size() >= 10
+        && request.resource.data.createdAt.size() <= 40
+        && request.resource.data.serverCreatedAt is timestamp
+        && request.resource.data.paymentMethod is string
+        && request.resource.data.paymentMethod.size() <= 50
+        && validItems(request.resource.data.items)
+        && validMoney(request.resource.data.subtotal)
+        && validMoney(request.resource.data.total)
+        && validDelivery(request.resource.data));
+      allow get: if true;
+      allow list, update, delete: if isOwner();
+    }
+
+    match /users/{userId} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == userId;
+    }
+
+    match /messages/{messageId} {
+      allow create: if request.resource.data.keys().hasAll([
+             'name', 'phone', 'subject', 'message',
+             'createdAt', 'serverCreatedAt'])
+        && request.resource.data.keys().hasOnly([
+             'name', 'phone', 'subject', 'message',
+             'createdAt', 'serverCreatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 20
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() <= 120
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 5
+        && request.resource.data.message.size() <= 2000
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt.size() >= 10
+        && request.resource.data.createdAt.size() <= 40
+        && request.resource.data.serverCreatedAt is timestamp;
+      allow read, update, delete: if isOwner();
+    }
+  }
+}
+----- COPY TO HERE -----

@@ -55,8 +55,20 @@ document.addEventListener("DOMContentLoaded", () => {
         box.innerHTML = orderRows(orders, "data-cloud-status");
         $$("[data-cloud-status]").forEach(select => select.addEventListener("change", async () => {
           select.disabled = true;
+          const order = orders.find(o => o.id === select.dataset.cloudStatus);
           try {
             await fb.db.collection("orders").doc(select.dataset.cloudStatus).update({status: select.value});
+            /* Keep the public tracking document in step. set+merge also
+               creates it for older orders that do not have one yet. */
+            try {
+              const hash = await phoneHash(order && order.customer ? order.customer.phone : "");
+              const tracking = Object.assign(
+                trackingPayload(Object.assign({}, order, {status: select.value}), hash),
+                {serverCreatedAt: alqeesServerTimestamp()});
+              await fb.db.collection("tracking").doc(select.dataset.cloudStatus).set(tracking, {merge: true});
+            } catch (error) {
+              alert("The order status was saved, but the tracking page could not be updated. Please try changing the status again.");
+            }
           } catch (error) {
             alert("The status could not be saved online. Please check your internet connection and try again.");
           }

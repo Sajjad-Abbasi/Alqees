@@ -35,16 +35,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const button = form.querySelector("button[type=submit]");
     if (button){ button.disabled = true; button.textContent = "Placing order..."; }
     order.cloudSaved = false;
+    order.trackingSaved = false;
     try {
       const fb = typeof alqeesFirebase === "function" ? alqeesFirebase() : null;
       if (fb && fb.db){
         const data = Object.assign({}, order, {cloudSaved: true, createdAt: order.createdAt, serverCreatedAt: alqeesServerTimestamp()});
+        delete data.trackingSaved;
         await fb.db.collection("orders").doc(order.id).set(data);
         order.cloudSaved = true;
+        try {
+          const hash = await phoneHash(order.customer.phone);
+          const tracking = Object.assign(trackingPayload(order, hash),
+            {serverCreatedAt: alqeesServerTimestamp()});
+          await fb.db.collection("tracking").doc(order.id).set(tracking);
+          order.trackingSaved = true;
+        } catch (error) { order.trackingSaved = false; }
       }
     } catch (error) { order.cloudSaved = false; }
     const list = getOrders(); const saved = list.find(o => o.id === order.id);
-    if (saved){ saved.cloudSaved = order.cloudSaved; saveOrders(list); }
+    if (saved){ saved.cloudSaved = order.cloudSaved; saved.trackingSaved = order.trackingSaved; saveOrders(list); }
     saveCart([]); updateCartCount(); renderCart();
     location.href = "../SuccessPage/SuccessPage.html?order=" + encodeURIComponent(order.id);
   });

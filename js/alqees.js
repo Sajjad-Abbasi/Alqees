@@ -46,11 +46,42 @@ function addToCart(id, size, qty, button){
     setTimeout(() => { button.textContent = old; button.classList.remove("added"); }, 1400); }
   return cart;
 }
+/* Order ID: AQ-YYYYMMDD-XXXXXXXXXX (10 random chars, unambiguous set). */
+const ORDER_ID_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function makeOrderId(now){
   const d = now || new Date();
   const stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
-  const suffix = Math.random().toString(36).slice(2,6).toUpperCase();
+  let suffix = "";
+  const limit = Math.floor(256 / ORDER_ID_CHARS.length) * ORDER_ID_CHARS.length;
+  while (suffix.length < 10){
+    const bytes = new Uint8Array(16);
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    for (const b of bytes){
+      if (b < limit && suffix.length < 10) suffix += ORDER_ID_CHARS[b % ORDER_ID_CHARS.length];
+    }
+  }
   return "AQ-" + stamp + "-" + suffix;
+}
+/* SHA-256 hex of the normalized phone digits. Tracking docs store only
+   this hash, never the phone number itself. */
+async function phoneHash(phone){
+  const digits = normalizePhone(phone);
+  const data = new TextEncoder().encode(digits);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+/* Public tracking document: status/items/totals only.
+   No name, phone, city or address ever goes in here. */
+function trackingPayload(order, hash){
+  return {
+    id: order.id, status: order.status,
+    items: order.items.map(i => ({id: i.id, code: i.code, name: i.name, size: i.size, qty: i.qty, price: i.price})),
+    subtotal: order.subtotal, total: order.total,
+    deliveryCharge: order.deliveryCharge, deliveryNote: order.deliveryNote || "",
+    paymentMethod: order.paymentMethod, createdAt: order.createdAt,
+    phoneHash: hash
+  };
 }
 function createOrder(customer, cart){
   const subtotal = cartSubtotal(cart);
@@ -203,4 +234,4 @@ function initAlqees(){
   }));
 }
 if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", initAlqees);
-if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd};
+if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload};
