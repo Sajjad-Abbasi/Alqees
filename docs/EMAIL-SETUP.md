@@ -81,6 +81,29 @@ Then replace the file on the website and push as usual. The EmailJS
 SDK is loaded lazily only when an email is actually sent, so normal
 pages stay light and fast.
 
+## Security note (read before activating)
+
+The three values in `js/products.js` are visible to anyone who views
+the website source. That is normal for the EmailJS **public** key, but
+because this template sends to `{{to_email}}` (the customer's address),
+someone who copies the three values could trigger this template to
+other addresses and use up the free monthly quota. They cannot read
+your inbox or send arbitrary email content, and orders keep working
+even if the quota runs out.
+
+To keep the risk small:
+
+- Connect a **separate business email account**, not your personal
+  inbox, as the sending service.
+- Never put the EmailJS **private key** (access token) in the website
+  or share it in chat. Only the public key belongs in `js/products.js`.
+- Check the EmailJS dashboard usage after launch; a sudden spike
+  means the values are being abused, and rotating the public key
+  stops it.
+- It is fine to delay activating email until real products launch.
+  Until the three values are filled in, orders work normally and no
+  email is sent.
+
 ## Free limit note
 
 The EmailJS free plan includes a limited number of emails per month

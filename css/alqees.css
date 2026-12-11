@@ -233,3 +233,17 @@ details.accordion{border-top:1px solid var(--line);padding:6px 0}details.accordi
   .whatsapp-float{min-height:44px;padding:9px 15px;font-size:.92rem}
   .newsletter .btn{min-height:44px}
 }
+
+/* Header account button (next to cart, top-right) */
+.account-btn{width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 8px;border-radius:999px;font-size:.78rem;font-weight:600;white-space:nowrap;text-decoration:none}
+.account-icon{width:20px;height:20px;display:block;flex:none}
+@media(max-width:640px){
+  .header-icons{gap:2px}
+  .account-btn{font-size:.72rem;padding:0 5px;gap:4px}
+  .account-icon{width:19px;height:19px}
+}
+@media(max-width:420px){
+  .header-row{grid-template-columns:auto 1fr auto;gap:6px}
+  .header-left .icon-btn,.header-icons .icon-btn:not(.account-btn){width:38px}
+  .logo strong{font-size:1.25rem;letter-spacing:.12em}
+}

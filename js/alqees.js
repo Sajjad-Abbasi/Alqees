@@ -258,8 +258,22 @@ function orderSummaryHtml(order){
     <div class="summary-row total"><span>Total${order.deliveryCharge === null ? " (before delivery)" : ""}</span><strong>${money(order.total)}</strong></div>
     <p class="muted">Payment: Cash on Delivery. Status: <strong>${escapeHtml(order.status)}</strong></p>`;
 }
+function initAccountButton(){
+  const btn = document.querySelector(".account-btn"); if (!btn) return;
+  const label = btn.querySelector("[data-account-label]");
+  const profile = getProfile();
+  if (profile && (profile.name || profile.email)){
+    const first = String(profile.name || "").trim().split(/\s+/)[0];
+    if (label) label.textContent = first ? first.slice(0, 10) : "My Account";
+    btn.setAttribute("aria-label", "My account");
+  } else {
+    if (label) label.textContent = "Sign In";
+    btn.href = btn.getAttribute("href").replace("dashboard/dashboard.html", "auth/Sign-in.html");
+    btn.setAttribute("aria-label", "Sign in or create account");
+  }
+}
 function initAlqees(){
-  applyConfig(); updateCartCount(); renderCart();
+  applyConfig(); updateCartCount(); renderCart(); initAccountButton();
   document.addEventListener("click", e => {
     const add = e.target.closest("[data-add]");
     if (add) addToCart(Number(add.dataset.add), "Unstitched", 1, add);
