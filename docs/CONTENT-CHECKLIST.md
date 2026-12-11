@@ -40,7 +40,7 @@ Until these are filled in, the website hides them or shows
 ## Before real launch
 
 - [ ] Replace every sample product and sample photo
-- [ ] Create the owner's own Firebase project (see `FIREBASE-SETUP.md`)
+- [x] Create the owner's own Firebase project (see `FIREBASE-SETUP.md`)
 - [ ] Place one full test order on a phone and check tracking
 - [ ] Confirm delivery charge, delivery time and exchange/return policy text
 - [ ] Decide about the `alqees.pk` domain only after the free site works;

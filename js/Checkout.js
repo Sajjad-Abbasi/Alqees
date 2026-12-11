@@ -38,7 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const fb = typeof alqeesFirebase === "function" ? alqeesFirebase() : null;
       if (fb && fb.db){
-        const data = Object.assign({}, order, {createdAt: order.createdAt, serverCreatedAt: alqeesServerTimestamp()});
+        const data = Object.assign({}, order, {cloudSaved: true, createdAt: order.createdAt, serverCreatedAt: alqeesServerTimestamp()});
         await fb.db.collection("orders").doc(order.id).set(data);
         order.cloudSaved = true;
       }
