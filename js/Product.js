@@ -21,7 +21,13 @@ document.addEventListener("DOMContentLoaded", () => {
       ? "Unstitched price. Select S, M or L for stitched price."
       : "Stitched size " + size + " includes " + money(sizePriceAdd(size)) + " stitching.";
   }
-  $("#productStock").textContent = product.stock > 0 ? "In stock (sample stock: " + product.stock + ")" : "Out of stock";
+  const soldOut = !(product.stock > 0);
+  $("#productStock").textContent = soldOut ? "Sold out. This piece is not available to order right now." : "In stock (sample stock: " + product.stock + ")";
+  if (soldOut){
+    ["#addToCartBtn", "#buyNowBtn", "#stickyAddBtn"].forEach(sel => {
+      const b = $(sel); if (b){ b.disabled = true; b.textContent = "Sold Out"; }
+    });
+  }
   $("#productDescription").textContent = product.description;
   $("#productFabric").textContent = product.fabric;
   $("#productPieces").textContent = product.pieces;
@@ -60,10 +66,10 @@ document.addEventListener("DOMContentLoaded", () => {
   updatePrice();
   $("#qtyMinus").addEventListener("click", () => { qty = Math.max(1, qty - 1); $("#qtyValue").textContent = qty; });
   $("#qtyPlus").addEventListener("click", () => { qty = Math.min(10, qty + 1); $("#qtyValue").textContent = qty; });
-  const add = btn => addToCart(product.id, size, qty, btn);
+  const add = btn => { if (!soldOut) addToCart(product.id, size, qty, btn); };
   $("#addToCartBtn").addEventListener("click", e => add(e.currentTarget));
   $("#stickyAddBtn").addEventListener("click", e => add(e.currentTarget));
-  $("#buyNowBtn").addEventListener("click", () => { addToCart(product.id, size, qty); location.href = checkoutUrl(); });
+  $("#buyNowBtn").addEventListener("click", () => { if (soldOut) return; addToCart(product.id, size, qty); location.href = checkoutUrl(); });
   const related = ALQEES_PRODUCTS.filter(p => p.id !== product.id && p.category === product.category)
     .concat(ALQEES_PRODUCTS.filter(p => p.id !== product.id && p.category !== product.category)).slice(0, 4);
   renderProducts($("#relatedProducts"), related);

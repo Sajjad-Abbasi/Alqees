@@ -36,6 +36,8 @@ function deliveryChargeFor(subtotal){
   return Number(charge);
 }
 function addToCart(id, size, qty, button){
+  const product = findProduct(id);
+  if (!product || !(product.stock > 0)) return getCart();
   size = ALQEES_SIZES.includes(size) ? size : "Unstitched";
   qty = Math.max(1, Number(qty) || 1);
   const cart = getCart();
@@ -106,13 +108,14 @@ function findOrder(orderId, phone){
 
 function productCard(p){
   const off = p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
+  const soldOut = !(p.stock > 0);
   const wished = getWishlist().includes(p.id);
   return `<article class="product-card">
     <div class="product-media">
       <a href="${productUrl(p.id)}" aria-label="View ${escapeHtml(p.name)}">
         <img src="${imagePath(p.images[0])}" srcset="${imagePath(p.images[0])} 480w, ${imagePath(p.images[0].replace("-480.webp","-800.webp"))} 800w" sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 300px" alt="${escapeHtml(p.name)} sample product" loading="lazy" decoding="async" width="600" height="800">
       </a>
-      ${off ? `<span class="badge">-${off}%</span>` : ""}
+      ${soldOut ? `<span class="sold-out-badge">Sold Out</span>` : (off ? `<span class="badge">-${off}%</span>` : "")}
       <span class="sample-badge">Sample</span>
       <button class="wishlist-btn ${wished ? "active" : ""}" data-wishlist="${p.id}" aria-label="Add ${escapeHtml(p.name)} to wishlist">${wished ? "♥" : "♡"}</button>
     </div>
@@ -120,7 +123,7 @@ function productCard(p){
       <h3><a href="${productUrl(p.id)}">${escapeHtml(p.name)}</a></h3>
       <div class="rating" aria-label="Sample rating ${p.rating} out of 5">★★★★★ ${Number(p.rating).toFixed(1)}</div>
       <div class="price-row"><span class="price">From ${money(p.price)}</span>${p.oldPrice > p.price ? `<span class="old-price">${money(p.oldPrice)}</span>` : ""}</div>
-      <button class="add-btn" data-add="${p.id}">Add to Cart</button>
+      <button class="add-btn" data-add="${p.id}" ${soldOut ? "disabled" : ""}>${soldOut ? "Sold Out" : "Add to Cart"}</button>
     </div>
   </article>`;
 }

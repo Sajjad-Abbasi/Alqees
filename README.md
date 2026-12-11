@@ -1,162 +1,90 @@
-# 👕 Alqees
+# ALQEES — Women's Clothing Store
 
-A modern fashion e-commerce website built with HTML, CSS, JavaScript and Firebase.
+ALQEES is a women's clothing store for Pakistan, starting with a small,
+carefully chosen Winter and Summer collection. Customers can order each
+design unstitched, or stitched in S, M or L at one clear stitched price.
+Payment is Cash on Delivery.
 
-Alqees allows users to browse products, view product details, manage their cart, create accounts, and track their orders through a personal dashboard.
+**Live website:** https://sajjad-abbasi.github.io/Alqees/
 
-🚀 Live Demo:
-https://subhajit-beshra.github.io/Alqees/
+> The products currently shown on the website are clearly labelled
+> **sample** products. Real products, photos and prices will replace them
+> before launch.
 
----
+## Features
 
-## 📸 Project Preview
+- Responsive storefront (phone, tablet, laptop, desktop) with a clean
+  black-and-white design
+- Shop with Winter / Summer collections, search, filters and sorting
+- Product pages with photo gallery, zoom, size selection and instant
+  price update (Unstitched vs S/M/L stitched price)
+- Cart drawer, wishlist and Cash on Delivery checkout
+- Short order IDs (for example `AQ-K7M3PX`) that are easy for customers
+  to write and track
+- Order tracking by order ID and phone number
+- Customer accounts, dashboard and contact page
+- Owner-only admin page for online orders and order status updates
+- About, FAQ, Size Guide, Privacy, Shipping and Exchange policy pages
+- Lightweight and fast: plain HTML/CSS/JavaScript, deferred scripts,
+  lazy-loaded responsive WebP images, no heavy framework
 
-A quick visual tour of the main application pages.
+## Technology
 
-![Home](./screenshots/home.png)
-![Shop](./screenshots/shop.png)
-![Product Details](./screenshots/product-details.png)
-![Dashboard](./screenshots/dashboard.png)
-![Order](./screenshots/orders.png)
-![Wishlist](./screenshots/wishlist.png)
-![Checkout](./screenshots/checkout.png)
-![Sign-in](./screenshots/sign-in.png)
-![Sign-up](./screenshots/sign-up.png)
-![Invoice](./screenshots/invoice.png)
+- HTML, CSS and vanilla JavaScript (no build step)
+- Hosted free on GitHub Pages
+- Firebase (free Spark plan): Authentication and Firestore database in
+  the Doha region (`me-central1`) for orders, tracking, accounts and
+  messages
+- Firestore security rules protect customer data: full orders are
+  readable only by the store owner, and the public tracking copy contains
+  no name, phone number or address
 
-# ✨ Features
-
-## 👤 User Authentication
-- User registration
-- User login
-- Forgot password functionality
-- Firebase Authentication integration
-
-## 🛍️ Shopping Features
-- Browse products
-- Product categories
-- Product details page
-- Add products to cart
-- Remove products from cart
-- Wishlist system
-
-## 📦 Order Management
-- Place orders
-- View order history
-- Delete orders from dashboard
-- User-specific order display
-
-## 👨‍💻 User Dashboard
-- Profile management
-- Edit profile information
-- Manage address
-- View wishlist
-- View cart items
-- View previous orders
-
-## ⚠ Markdown
-- Simulated Checkout Flow (No real payment processing)
-
----
-
-# 🛠️ Tech Stack
-
-## Frontend
-
-- HTML5
-- CSS3
-- JavaScript (ES6+)
-
-## Backend / Database
-
-- Firebase Authentication
-- Firebase Firestore
-
-## API
-
-- DummyJSON API for product data
-
-## Hosting
-
-- GitHub Pages
-
-# 📂 Project Structure
-
-## 📂 Project Structure
+## Project Structure
 
 ```text
-    Alqees/
-    │
-    ├── assets/
-    │   └── images/
-    │       ├── clothing.webp
-    │       ├── footwear.webp
-    │       ├── men.webp
-    │       ├── women.webp
-    │       └── ...
-    │
-    ├── css/
-    │   ├── style.css
-    │   ├── Shop.css
-    │   ├── Product.css
-    │   ├── dashboard.css
-    │   ├── CheckPage.css
-    │   ├── Payment.css
-    │   ├── Shipping.css
-    │   ├── Invoice.css
-    │   ├── Sign-in.css
-    │   ├── Sign-up.css
-    │   └── ...
-    │
-    ├── js/
-    │   ├── firebase.js
-    │   ├── script.js
-    │   ├── Shop.js
-    │   ├── Product.js
-    │   ├── dashboard.js
-    │   ├── CheckPage.js
-    │   ├── Payment.js
-    │   ├── Shipping.js
-    │   ├── Invoice.js
-    │   └── ...
-    │
-    ├── pages/
-    │   ├── auth/
-    │   ├── Shop/
-    │   ├── Product/
-    │   ├── Wishlist/
-    │   ├── CheckPage/
-    │   ├── Shipping/
-    │   ├── Payment/
-    │   ├── Invoice/
-    │   ├── SuccessPage/
-    │   ├── dashboard/
-    │   └── Contact/
-    │
-    ├── screenshots/
-    │   ├── home.png
-    │   ├── shop.png
-    │   ├── product-details.png
-    │   ├── checkout.png
-    │   ├── invoice.png
-    │   ├── dashboard.png
-    │   ├── orders.png
-    │   ├── wishlist.png
-    │   ├── sign-in.png
-    │   ├── sign-up.png
-    │   └── contact.png
-    │
-    ├── firebase.js
-    ├── index.html
-    └── README.md
+index.html              Home page
+404.html                Custom not-found page
+firebase.js             Firebase configuration for this store
+css/                    Stylesheets (alqees.css, Shop.css)
+js/products.js          Product data and store settings (edit here)
+js/alqees.js            Shared store logic, cart, order IDs
+js/                     Page logic (Product, Checkout, Admin, ...)
+pages/                  Shop, Product, Checkout, TrackOrder, Admin,
+                        About, FAQ, SizeGuide, Privacy, ShippingPolicy,
+                        Exchange, Contact, auth, dashboard, ...
+assests/images/         Product and site images (folder name as-is)
+docs/                   Setup and launch guides
 ```
 
----
+## Adding Real Products
 
-# ⚙️ Installation & Setup
+Product data lives in `js/products.js`. To add a product, copy an
+existing product entry and change its code, name, category
+(`winter` or `summer`), fabric, pieces, description, stock, price and
+image file names. The `price` field is the Unstitched price; S, M and L
+share one stitched price set by `ALQEES_SIZE_PRICE_ADD` in the same file.
+Set `stock` to `0` to show a product as Sold Out.
 
-Clone the repository:
+For photos, export responsive WebP sizes (480px, 800px and 1200px wide)
+instead of uploading camera-original files, so the site stays fast on
+slow connections. See `docs/PERFORMANCE.md`.
 
-```bash
-    git clone https://github.com/Subhajit-Beshra/Alqees.git
-    cd Alqees
+Store settings such as delivery charge, delivery time, WhatsApp number
+and policies are also configured in `js/products.js`. Empty values are
+hidden or shown as "to be confirmed" until real values are set.
+
+## Firebase Note
+
+The Firebase web configuration in `firebase.js` is a public project
+identifier, not a password. Real protection comes from Firebase
+Authentication and the Firestore security rules (see
+`docs/FIREBASE-RULES.txt` and `docs/FIREBASE-SETUP.md`). Only the store
+owner account can read full online orders.
+
+## Attribution
+
+This project started from an open-source fashion store template
+(Future_Fits) and was extensively rebuilt for ALQEES: new design,
+collections, product data, checkout, order tracking, admin and security
+rules. Credit to the original template author for the starting point.
+ALQEES branding, content and business logic are original to this store.
