@@ -33,7 +33,7 @@ service cloud.firestore {
     }
     function isValidOrderId(id) {
       return id is string
-        && id.matches('^AQ-[0-9]{8}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$');
+        && id.matches('^AQ-([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}|[0-9]{8}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$');
     }
     function validItems(items) {
       return items is list && items.size() >= 1 && items.size() <= 20;

@@ -46,22 +46,21 @@ function addToCart(id, size, qty, button){
     setTimeout(() => { button.textContent = old; button.classList.remove("added"); }, 1400); }
   return cart;
 }
-/* Order ID: AQ-YYYYMMDD-XXXXXXXXXX (10 random chars, unambiguous set). */
+/* Order ID: AQ-XXXXXX (6 random chars, unambiguous set) - short so
+   customers can write it easily. ~887 million combinations. */
 const ORDER_ID_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-function makeOrderId(now){
-  const d = now || new Date();
-  const stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
+function makeOrderId(){
   let suffix = "";
   const limit = Math.floor(256 / ORDER_ID_CHARS.length) * ORDER_ID_CHARS.length;
-  while (suffix.length < 10){
+  while (suffix.length < 6){
     const bytes = new Uint8Array(16);
     if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
     else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
     for (const b of bytes){
-      if (b < limit && suffix.length < 10) suffix += ORDER_ID_CHARS[b % ORDER_ID_CHARS.length];
+      if (b < limit && suffix.length < 6) suffix += ORDER_ID_CHARS[b % ORDER_ID_CHARS.length];
     }
   }
-  return "AQ-" + stamp + "-" + suffix;
+  return "AQ-" + suffix;
 }
 /* SHA-256 hex of the normalized phone digits. Tracking docs store only
    this hash, never the phone number itself. */

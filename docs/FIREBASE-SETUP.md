@@ -17,8 +17,9 @@ The owner's own Firebase project is created and connected:
 The Firebase SDK loads only on Checkout, Track Order, Contact, Sign In,
 Sign Up, Dashboard and Admin pages, so Home/Shop/Product stay light.
 
-- Order IDs are `AQ-YYYYMMDD-XXXXXXXXXX` (10 random characters from an
-  unambiguous set), so they cannot realistically be guessed.
+- Order IDs are `AQ-XXXXXX` (6 random characters from an unambiguous
+  set, ~887 million combinations), short so customers can write them
+  easily. Rules also accept the older long format during transition.
 - Checkout writes the full order (with customer details) to
   `orders/{orderId}`, a public tracking copy (status, items, totals and a
   SHA-256 hash of the phone number only - no name, phone, city or address)
@@ -69,7 +70,7 @@ service cloud.firestore {
     }
     function isValidOrderId(id) {
       return id is string
-        && id.matches('^AQ-[0-9]{8}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$');
+        && id.matches('^AQ-([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}|[0-9]{8}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$');
     }
     function validItems(items) {
       return items is list && items.size() >= 1 && items.size() <= 20;
