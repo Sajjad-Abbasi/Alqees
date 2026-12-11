@@ -1,0 +1,40 @@
+document.addEventListener("DOMContentLoaded", () => {
+  const form = $("#checkoutForm"), summary = $("#checkoutSummary"), emptyBox = $("#checkoutEmpty");
+  function drawSummary(){
+    const cart = getCart();
+    emptyBox.style.display = cart.length ? "none" : "block";
+    form.style.display = cart.length ? "grid" : "none";
+    if (!cart.length){ summary.innerHTML = `<div class="empty">Your cart is empty.</div>`; return; }
+    const subtotal = cartSubtotal(cart), delivery = deliveryChargeFor(subtotal);
+    summary.innerHTML = cart.map(item => { const p = findProduct(item.id);
+      return `<div class="summary-row"><span>${escapeHtml(p.name)}<br><small>Size: ${escapeHtml(item.size)} × ${item.qty}</small></span><strong>${money(variantPrice(p, item.size) * item.qty)}</strong></div>`; }).join("")
+      + `<div class="summary-row"><span>Subtotal</span><strong>${money(subtotal)}</strong></div>
+         <div class="summary-row"><span>Delivery</span><strong>${delivery === null ? "To be confirmed" : money(delivery)}</strong></div>
+         <div class="summary-row total"><span>Total${delivery === null ? " (before delivery)" : ""}</span><strong>${money(delivery === null ? subtotal : subtotal + delivery)}</strong></div>
+         ${delivery === null ? `<p class="muted">The delivery charge has not been set yet, so it is not included above.</p>` : ""}`;
+  }
+  const profile = getProfile();
+  if (profile){ $("#fullName").value = profile.name || ""; $("#phone").value = profile.phone || ""; $("#city").value = profile.city || ""; }
+  function setValid(id, ok){ $("#" + id).closest(".field").classList.toggle("invalid", !ok); return ok; }
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const customer = {
+      name: $("#fullName").value.trim(), phone: $("#phone").value.trim(),
+      city: $("#city").value.trim(), address: $("#address").value.trim(), note: $("#orderNote").value.trim()
+    };
+    const digits = customer.phone.replace(/\D/g, "");
+    const checks = [
+      setValid("fullName", customer.name.length >= 3),
+      setValid("phone", digits.length >= 10 && digits.length <= 15),
+      setValid("city", customer.city.length >= 2),
+      setValid("address", customer.address.length >= 10)
+    ];
+    if (checks.includes(false)){ $(".field.invalid input, .field.invalid textarea")?.focus(); return; }
+    const cart = getCart(); if (!cart.length) return;
+    const order = createOrder(customer, cart);
+    saveCart([]); updateCartCount(); renderCart();
+    location.href = "../SuccessPage/SuccessPage.html?order=" + encodeURIComponent(order.id);
+  });
+  document.addEventListener("alqees:cart-changed", drawSummary);
+  drawSummary();
+});

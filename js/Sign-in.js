@@ -1,123 +1,15 @@
-import { auth } from "../firebase.js";
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-
-const signInBtn = document.getElementById("sign-in-Btn");
-
-// 
-function showToast(message, type = "success") {
-    const toast = document.getElementById("toast");
-
-    toast.textContent = message;
-
-    toast.classList.remove("success", "error");
-
-    toast.classList.add("show", type);
-
-    setTimeout(() => {
-        toast.classList.remove("show");
-    }, 3000);
-}
-
-signInBtn.addEventListener("click", async (e) => {
+document.addEventListener("DOMContentLoaded", () => {
+  $("#signInForm").addEventListener("submit", e => {
     e.preventDefault();
-
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("Password").value;
-
-    if (!email || !password) {
-        showToast("Please fill all fields", "error"); // ← use toast, not alert
-        return;
+    const email = $("#signInEmail").value.trim().toLowerCase();
+    const profile = getProfile();
+    const box = $("#signInResult");
+    // The password is never saved. Real sign-in starts with the owner's own Firebase project.
+    if (profile && (profile.email || "").toLowerCase() === email){
+      box.innerHTML = `<div class="notice">Welcome back, ${escapeHtml(profile.name || "")}. Opening your dashboard...</div>`;
+      setTimeout(() => location.href = "../dashboard/dashboard.html", 600);
+    } else {
+      box.innerHTML = `<div class="notice">No saved profile was found for this email on this device. Please create an account first. Online accounts will start after ALQEES connects its own Firebase project.</div>`;
     }
-
-    try {
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        showToast("Login successful!", "success"); // ← use toast, not alert
-
-        setTimeout(() => {
-            const redirectPage = localStorage.getItem("redirectAfterLogin");
-            if (redirectPage) {
-                localStorage.removeItem("redirectAfterLogin");
-                window.location.href = redirectPage;
-            } else {
-                window.location.href = "../dashboard/dashboard.html";
-            }
-        }, 1000); // small delay so user sees the success toast
-
-    } catch (error) {
-        // Firebase v9+ uses auth/invalid-credential for bad email/password
-        if (error.code === "auth/invalid-credential") {
-            showToast("Invalid email or password", "error");
-        } else if (error.code === "auth/invalid-email") {
-            showToast("Invalid email format", "error");
-        } else if (error.code === "auth/too-many-requests") {
-            showToast("Too many attempts. Try again later.", "error");
-        } else {
-            showToast("Something went wrong. Please try again.", "error");
-        }
-    }
-});
-
-const forgotPassword = document.getElementById("forgot-password");
-
-
-forgotPassword.addEventListener("click", async(e)=>{
-
-    e.preventDefault();
-
-
-    const email = document.getElementById("email").value.trim();
-
-
-    if(!email){
-
-        showToast("Enter your email first", "error");
-        return;
-
-    }
-
-
-    try{
-
-        await sendPasswordResetEmail(auth,email);
-
-
-        showToast(
-            "Password reset link sent to your email",
-            "success"
-        );
-
-
-    }
-    catch(error){
-
-
-        if(error.code === "auth/user-not-found"){
-
-            showToast(
-                "No account found with this email",
-                "error"
-            );
-
-        }
-
-        else if(error.code === "auth/invalid-email"){
-
-            showToast(
-                "Invalid email",
-                "error"
-            );
-
-        }
-
-        else{
-
-            showToast(
-                "Something went wrong",
-                "error"
-            );
-
-        }
-
-    }
-
+  });
 });

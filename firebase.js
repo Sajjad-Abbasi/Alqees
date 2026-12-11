@@ -1,18 +1,25 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getStorage } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+/*
+  ALQEES Firebase configuration template.
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBaIqGOaSoUb81Mlwo6b650hA7_PVZI03k",
-  authDomain: "future-fits.firebaseapp.com",
-  projectId: "future-fits",
-  storageBucket: "future-fits.firebasestorage.app",
-  messagingSenderId: "1036146607408",
-  appId: "1:1036146607408:web:040f83dcd0e35f4fd5b4f5"
+  IMPORTANT:
+  - This file replaces the old template author's Firebase config.
+  - Nothing is connected yet. The store currently works with local
+    browser storage only, so no order or login is sent anywhere.
+  - The owner must create his OWN free Firebase project with his OWN
+    Google account, then paste that project's config below.
+  - Never use another person's Firebase project for real orders.
+  - A Firebase web config is not a password, but Firestore security
+    rules must be set correctly before real customer data is stored.
+  See docs/FIREBASE-SETUP.md for the full English setup guide.
+*/
+const ALQEES_FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
 };
-
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+const ALQEES_FIREBASE_ENABLED = Boolean(
+  ALQEES_FIREBASE_CONFIG.apiKey && ALQEES_FIREBASE_CONFIG.projectId
+);

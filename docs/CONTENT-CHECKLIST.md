@@ -1,0 +1,47 @@
+# ALQEES Real Content Checklist
+
+The store is built for a small starting catalog: about 8–12 products looks
+full and premium, and it still works gracefully with only 4–8. Do not add
+many fake products to look big.
+
+Everything below is a later step to do together. Nothing here blocks using
+or testing the website now.
+
+## Products (add one at a time in `js/products.js`)
+
+For each real product, prepare:
+- [ ] Photos: front, back, dupatta and trouser (clear, bright, same style)
+- [ ] Product code and name, for example `AQ-09 | 3 PC Lawn`
+- [ ] Collection: winter or summer
+- [ ] Fabric and pieces (shirt / dupatta / trouser details)
+- [ ] Sizes available: Unstitched, S, M, L
+- [ ] Price and old price (only if there is a real sale)
+- [ ] Stock quantity
+- [ ] Short, honest description
+
+Then copy one sample product block in `js/products.js`, change the values,
+and remove sample products as real ones replace them. Sample ratings must
+also be removed or replaced; never publish invented reviews.
+
+## Business details (fill in `ALQEES_CONFIG` in `js/products.js`)
+
+- [ ] Public WhatsApp number (it will be visible to everyone)
+- [ ] Business email
+- [ ] Instagram, Facebook and TikTok links
+- [ ] Delivery charge
+- [ ] Free delivery threshold, if any
+- [ ] Delivery time in Pakistan
+- [ ] Exchange policy
+- [ ] Return policy
+
+Until these are filled in, the website hides them or shows
+"to be confirmed" instead of inventing details.
+
+## Before real launch
+
+- [ ] Replace every sample product and sample photo
+- [ ] Create the owner's own Firebase project (see `FIREBASE-SETUP.md`)
+- [ ] Place one full test order on a phone and check tracking
+- [ ] Confirm delivery charge, delivery time and exchange/return policy text
+- [ ] Decide about the `alqees.pk` domain only after the free site works;
+      re-check availability and price on PKNIC before any payment
