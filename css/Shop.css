@@ -576,3 +576,33 @@
     font-size: 14px;
     color: #605B51;;
 }
+/* ===== Alqees mobile responsive fix ===== */
+html, body { overflow-x: hidden; }
+img { max-width: 100%; height: auto; }
+
+@media (max-width: 768px) {
+  .navbar { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
+  .logo img { width: 70px; }
+  .Navlink { gap: 14px; flex-wrap: wrap; }
+  .Navlink a { font-size: 14px; }
+  .hero-section { flex-direction: column; padding: 24px 16px; gap: 18px; }
+  .hero-title { font-size: 32px; line-height: 1.2; }
+  .section-2 { flex-wrap: wrap; gap: 14px; }
+  .shop-body { flex-direction: column; gap: 16px; padding: 14px; }
+  .sidebar, .main-content { width: 100%; max-width: 100%; box-sizing: border-box; }
+  .sidebar-info { flex-direction: row; flex-wrap: wrap; gap: 18px; }
+  .products-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: auto; gap: 14px; }
+  .product-card { width: 100%; box-sizing: border-box; }
+  .card-content img { width: 100%; max-width: 100%; }
+  .top-bar { flex-wrap: wrap; gap: 10px; }
+  .f-sec1 { flex-direction: column; gap: 24px; }
+  .brand, .help, .company { width: 100%; }
+  .f-sec2 { flex-direction: column; gap: 14px; }
+  .f-sec2 .pay-methods { width: 100%; flex-wrap: wrap; gap: 8px; }
+}
+
+@media (max-width: 480px) {
+  .hero-title { font-size: 28px; }
+  .products-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .prod-name { font-size: 14px; }
+}

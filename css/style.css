@@ -587,3 +587,40 @@ body{
 
 
 
+
+/* ===== Alqees mobile responsive fix ===== */
+html, body { overflow-x: hidden; }
+img { max-width: 100%; height: auto; }
+
+@media (max-width: 768px) {
+  .navbar { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
+  .logo img { width: 70px; }
+  .Navlink { gap: 14px; flex-wrap: wrap; }
+  .Navlink a { font-size: 14px; }
+  .hero-section { flex-direction: column; padding: 24px 16px; gap: 20px; }
+  .heading h2 { font-size: 30px; line-height: 1.2; }
+  .buttons { flex-wrap: wrap; gap: 10px; }
+  .image, .image img { width: 100%; max-width: 340px; }
+  .products { grid-template-columns: repeat(2, 1fr); gap: 14px; padding: 14px; }
+  .card img { width: 100%; }
+  .card h3 { font-size: 15px; }
+  .category-demo { flex-direction: column; gap: 16px; padding: 16px; }
+  .hero-title { min-width: 0; }
+  .hero-text { font-size: 28px; }
+  .trust { flex-direction: column; }
+  .trust-img { width: 100%; height: 300px; }
+  .trust-text { margin: 24px 18px; gap: 20px; }
+  .join-club { flex-direction: column; align-items: flex-start; gap: 16px; padding: 24px 18px; }
+  .input-section { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+  .input-section input { width: 100%; max-width: 100%; box-sizing: border-box; }
+  .f-sec1 { flex-direction: column; gap: 24px; padding: 24px 18px; box-sizing: border-box; }
+  .brand, .help, .company { width: 100%; }
+  .f-sec2 { flex-direction: column; gap: 14px; padding: 0 18px 24px; box-sizing: border-box; }
+  .f-sec2 .pay-methods { width: 100%; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+}
+
+@media (max-width: 480px) {
+  .heading h2 { font-size: 26px; }
+  .products { grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 10px; }
+  .marquee-item { font-size: 16px; }
+}
