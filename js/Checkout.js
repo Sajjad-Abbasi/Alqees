@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const profile = getProfile();
   if (profile){ $("#fullName").value = profile.name || ""; $("#phone").value = profile.phone || ""; $("#city").value = profile.city || ""; }
   function setValid(id, ok){ $("#" + id).closest(".field").classList.toggle("invalid", !ok); return ok; }
-  form.addEventListener("submit", e => {
+  form.addEventListener("submit", async e => {
     e.preventDefault();
     const customer = {
       name: $("#fullName").value.trim(), phone: $("#phone").value.trim(),
@@ -32,6 +32,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (checks.includes(false)){ $(".field.invalid input, .field.invalid textarea")?.focus(); return; }
     const cart = getCart(); if (!cart.length) return;
     const order = createOrder(customer, cart);
+    const button = form.querySelector("button[type=submit]");
+    if (button){ button.disabled = true; button.textContent = "Placing order..."; }
+    order.cloudSaved = false;
+    try {
+      const fb = typeof alqeesFirebase === "function" ? alqeesFirebase() : null;
+      if (fb && fb.db){
+        const data = Object.assign({}, order, {createdAt: order.createdAt, serverCreatedAt: alqeesServerTimestamp()});
+        await fb.db.collection("orders").doc(order.id).set(data);
+        order.cloudSaved = true;
+      }
+    } catch (error) { order.cloudSaved = false; }
+    const list = getOrders(); const saved = list.find(o => o.id === order.id);
+    if (saved){ saved.cloudSaved = order.cloudSaved; saveOrders(list); }
     saveCart([]); updateCartCount(); renderCart();
     location.href = "../SuccessPage/SuccessPage.html?order=" + encodeURIComponent(order.id);
   });

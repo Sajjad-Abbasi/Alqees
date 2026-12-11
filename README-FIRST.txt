@@ -67,8 +67,7 @@ TEST CHECKLIST
 LATER, TOGETHER (not needed to test now)
 - Real products and photos, one at a time (docs/CONTENT-CHECKLIST.md)
 - Public WhatsApp number, delivery charge/time, exchange/return policy
-- Owner's own Firebase project for real online orders and secure admin
-  (docs/FIREBASE-SETUP.md) - created by the owner with his own account
+- Real products/settings are still to be added later (see above)
 - Domain alqees.pk decision and payment, only after the free site works
 - Applying these files and pushing to GitHub
 
@@ -89,3 +88,11 @@ COLLECTIONS
 - For now ALQEES shows Winter and Summer collections, plus New In and Shop All.
 - Size pricing: Unstitched is the base price; S/M/L all add the same stitching charge (same stitched price) and the price changes instantly before Add to Cart. Edit charges in js/products.js.
 - Read docs/COLLECTIONS.md before adding new collections.
+
+FIREBASE
+- The owner's own Firebase project (alqees-store, free Spark plan) is connected.
+- Firestore location is Doha, Qatar (me-central1), not India. An earlier Mumbai test project is unused and may be deleted by the owner later; it is not required.
+- Checkout orders, order tracking, contact messages, customer accounts and
+  owner-only Admin online orders use Firebase, with local fallback if offline.
+- The Firebase SDK loads only on pages that need it, so Home/Shop stay fast.
+- Read docs/FIREBASE-SETUP.md for rules and the pre-launch test checklist.

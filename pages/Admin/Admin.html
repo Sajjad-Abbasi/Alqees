@@ -30,10 +30,11 @@
   <nav class="desktop-nav" aria-label="Main menu"><a href="../../pages/Shop/Shop.html?category=winter">Winter</a><a href="../../pages/Shop/Shop.html?category=summer">Summer</a><a href="../../pages/Shop/Shop.html">Shop All</a><a href="../../pages/TrackOrder/TrackOrder.html">Track Order</a><a href="../../pages/Contact/Contact.html">Contact</a></nav>
 </header>
 <main>
-<section class="page-hero"><div class="container"><div class="eyebrow">ALQEES Admin</div><h1>Store Admin</h1><p>Local orders and products on this device.</p></div></section>
+<section class="page-hero"><div class="container"><div class="eyebrow">ALQEES Admin</div><h1>Store Admin</h1><p>Online orders, orders on this device, and products.</p></div></section>
 <section class="container page-wrap">
-<div class="notice"><strong>Important:</strong> This page is not secure online admin access. It only shows orders saved in this browser. Real, secure admin access needs the owner's own Firebase project, Authentication and Firestore security rules. Do not share this page as a secure dashboard.</div>
-<div class="card"><h2>Orders</h2><p id="adminStats" class="muted"></p><div id="adminOrders"></div>
+<div class="notice"><strong>Important:</strong> Online orders below are protected by Firebase sign-in and Firestore security rules, and are visible only to the store owner account. Orders on this device are visible to anyone using this browser.</div>
+<div class="card"><h2>Online Orders</h2><p id="cloudStats" class="muted"></p><div id="cloudOrders"></div></div>
+<div class="card" style="margin-top:22px"><h2>Orders on This Device</h2><p id="adminStats" class="muted"></p><div id="adminOrders"></div>
 <p style="margin-top:18px"><button class="btn" id="exportOrdersBtn">Export Orders as JSON</button></p></div>
 <div class="card" style="margin-top:22px"><h2>Products (Sample Catalog)</h2><div id="adminProducts"></div></div>
 </section>
@@ -72,6 +73,10 @@
 </section>
 <a class="whatsapp-float" id="whatsappFloat" href="#" target="_blank" rel="noopener">WhatsApp Us</a>
 <button class="floating-btn" id="backToTop" aria-label="Back to top">↑</button>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script defer src="../../firebase.js"></script>
 <script defer src="../../js/products.js"></script>
 <script defer src="../../js/alqees.js"></script>
 <script defer src="../../js/Admin.js"></script>

@@ -32,7 +32,7 @@
 <main>
 <section class="page-hero"><div class="container"><div class="eyebrow">My Account</div><h1>Sign In</h1><p>Welcome back to ALQEES.</p></div></section>
 <section class="container page-wrap"><div class="auth-wrap card">
-<div class="notice">Online accounts are not connected yet. Sign-in currently checks a profile saved on this device. Your password is never saved.</div>
+<div class="notice">Sign in with your ALQEES account. Your password is handled by Firebase and is never saved by this website.</div>
 <form id="signInForm" class="form-grid">
 <div class="field"><label for="signInEmail">Email Address</label><input id="signInEmail" type="email" required autocomplete="email"></div>
 <div class="field"><label for="signInPassword">Password</label><input id="signInPassword" type="password" required autocomplete="current-password"></div>
@@ -73,6 +73,10 @@
 </section>
 <a class="whatsapp-float" id="whatsappFloat" href="#" target="_blank" rel="noopener">WhatsApp Us</a>
 <button class="floating-btn" id="backToTop" aria-label="Back to top">↑</button>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script defer src="../../firebase.js"></script>
 <script defer src="../../js/products.js"></script>
 <script defer src="../../js/alqees.js"></script>
 <script defer src="../../js/Sign-in.js"></script>

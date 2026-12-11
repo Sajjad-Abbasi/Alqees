@@ -1,27 +1,37 @@
-# ALQEES Firebase Setup Guide
+# ALQEES Firebase Setup
 
-The store currently works with **local browser storage only**. Orders, profiles
-and messages stay on the customer's own device. Nothing is sent to the old
-template author's Firebase project.
+The owner's own Firebase project is created and connected:
 
-Real online orders, real accounts and secure admin access need the owner's
-**own** Firebase project. This must be done by Sajju with his own Google
-account. Never share the account password in chat.
+- Project: `alqees-store` (project ID `alqees-store`), free Spark plan, no billing.
+- Firestore location: Doha, Qatar (`me-central1`). Customer data is not stored in India.
+- An earlier test project with a Mumbai database is no longer used by the website. The owner may delete it later; deleting it is not required for the store to work.
+- Web app `ALQEES` is registered; its web config is in `firebase.js`.
+  A Firebase web config is a public project identifier, not a password.
+  Customer data is protected by Authentication plus Firestore rules.
+- Authentication: Email/Password sign-in enabled.
+- Firestore Database: created in production mode in Doha, Qatar (`me-central1`).
+- Never share the owner account password in chat.
 
-## Step-by-step setup (free Spark plan)
+## How the website uses Firebase
 
-1. Go to https://console.firebase.google.com and sign in with your own Google account.
-2. Click **Create a project**, name it `alqees` (or similar), and finish the wizard.
-3. In the project, click the **Web** icon (`</>`) to register a web app named `ALQEES`.
-4. Firebase will show a `firebaseConfig` object. Copy those values into
-   `firebase.js` in this project, replacing the empty strings.
-5. Open **Authentication** → **Get started** → enable **Email/Password**.
-6. Open **Firestore Database** → **Create database** → start in production mode.
-7. Open Firestore → **Rules**, paste the example rules below, replace
-   `OWNER_EMAIL_HERE` with the owner's admin email, then click **Publish**.
-8. Test with one test order and one test account before taking real orders.
+The Firebase SDK loads only on Checkout, Track Order, Contact, Sign In,
+Sign Up, Dashboard and Admin pages, so Home/Shop/Product stay light.
 
-## Example Firestore rules
+- Checkout writes each order to `orders/{orderId}` and also keeps a local
+  copy. If the online write fails, the customer is told honestly on the
+  success page.
+- Track Order reads `orders/{orderId}` and checks the phone number matches,
+  then falls back to orders saved on the device.
+- Contact writes to the `messages` collection, with a local fallback.
+- Sign Up / Sign In use Firebase Email/Password accounts. Profile details
+  (name, phone, city) are saved in `users/{uid}`. Passwords are never
+  stored by the website.
+- Admin shows online orders only to the owner account, with status updates
+  (Pending, Confirmed, Shipped, Delivered, Cancelled) saved to Firestore.
+  Orders saved in the current browser are shown separately and are visible
+  to anyone using that browser.
+
+## Firestore rules in use
 
 ```text
 rules_version = '2';
@@ -29,18 +39,16 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner() {
       return request.auth != null
-        && request.auth.token.email == "OWNER_EMAIL_HERE";
+        && request.auth.token.email == "nwbsajjad@gmail.com";
     }
-    // Customers can create an order; only the owner can read/manage orders.
     match /orders/{orderId} {
       allow create: if true;
-      allow read, update, delete: if isOwner();
+      allow get: if true;
+      allow list, update, delete: if isOwner();
     }
-    // A signed-in customer can manage only their own profile.
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
-    // Contact messages: anyone can send, only the owner can read.
     match /messages/{messageId} {
       allow create: if true;
       allow read, update, delete: if isOwner();
@@ -49,14 +57,16 @@ service cloud.firestore {
 }
 ```
 
-## Important security notes
+Note: single-order `get` is allowed so customers can track an order by ID;
+the website also checks the phone number before showing it. Listing all
+orders, changing status and deleting are owner-only.
 
-- The Admin page in this package is **not secure** by itself. It only shows
-  orders saved in the current browser. Real security comes from Firebase
-  Authentication plus the Firestore rules above.
-- A Firebase web `apiKey` in `firebase.js` is a project identifier, not a
-  password. The rules above are what protect customer data.
-- Before real orders: place a test order, confirm it appears in Firestore,
-  confirm a different account cannot read orders, then remove the test data.
-- Keep the free Spark plan. Do not add billing unless a real need appears
-  and the owner agrees first.
+## Before real orders
+
+1. Place one test order and confirm it appears in Firestore `orders`.
+2. Track it from a different browser/device with order ID + phone.
+3. Create a test customer account and confirm it cannot see Admin orders.
+4. Sign in to Admin with the owner account and change the test order status.
+5. Delete the test order, test message and test account data.
+6. Keep the free Spark plan. Do not add billing unless a real need appears
+   and the owner agrees first.

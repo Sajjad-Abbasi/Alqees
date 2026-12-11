@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   box.innerHTML = `<div class="success-icon">✓</div>
     <h1 class="product-title center">Order placed successfully</h1>
     <p class="center">Your order ID is <strong>${escapeHtml(order.id)}</strong>. Please save it for tracking.</p>
-    <div class="notice">This order is saved on this device only until ALQEES connects its own Firebase project. Please do not treat sample-product orders as real orders.</div>
+    <div class="notice">${order.cloudSaved ? "Your order has been received by ALQEES. Please do not treat sample-product orders as real orders." : "Your order is saved on this device, but it could not be sent to ALQEES online. Please check your internet connection and contact ALQEES with your order ID. Please do not treat sample-product orders as real orders."}</div>
     ${orderSummaryHtml(order)}
     <p class="muted">Name: ${escapeHtml(order.customer.name)}<br>Phone: ${escapeHtml(order.customer.phone)}<br>
     City: ${escapeHtml(order.customer.city)}<br>Address: ${escapeHtml(order.customer.address)}</p>
