@@ -5,7 +5,8 @@ carefully chosen Winter and Summer collection. Customers can order each
 design unstitched, or stitched in S, M or L at one clear stitched price.
 Payment is Cash on Delivery.
 
-**Live website:** https://sajjad-abbasi.github.io/Alqees/
+**Live website:** https://alqees.pages.dev/ (Cloudflare Pages)
+- **Backup:** https://sajjad-abbasi.github.io/Alqees/ (GitHub Pages)
 
 > The products currently shown on the website are clearly labelled
 > **sample** products. Real products, photos and prices will replace them

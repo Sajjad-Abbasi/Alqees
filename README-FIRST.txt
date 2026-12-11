@@ -41,7 +41,7 @@ HOW TO INSTALL
    git add .
    git commit -m "Alqees complete women store"
    git push
-10. Wait 1-2 minutes, then open https://sajjad-abbasi.github.io/Alqees/
+10. Wait 1-2 minutes, then open https://alqees.pages.dev/ (Cloudflare) or https://sajjad-abbasi.github.io/Alqees/ (GitHub Pages backup). See docs/CLOUDFLARE-SETUP.md.
     on your phone and test again.
 
 TEST CHECKLIST

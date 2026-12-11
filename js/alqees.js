@@ -320,5 +320,8 @@ function initAlqees(){
     form.innerHTML = "<p>Thank you! You have joined the list.</p>";
   }));
 }
-if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", initAlqees);
+if (typeof document !== "undefined"){
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAlqees);
+  else initAlqees();
+}
 if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder};

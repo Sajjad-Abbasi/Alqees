@@ -1,7 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /pages/Admin/
+Disallow: /pages/Checkout/
+Disallow: /pages/dashboard/
 Disallow: /Alqees/pages/Admin/
 Disallow: /Alqees/pages/Checkout/
 Disallow: /Alqees/pages/dashboard/
 
-Sitemap: https://sajjad-abbasi.github.io/Alqees/sitemap.xml
+Sitemap: https://alqees.pages.dev/sitemap.xml
