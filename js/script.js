@@ -1,5 +1,8 @@
 document.addEventListener("DOMContentLoaded",()=>{
-  renderProducts(document.getElementById("homeProducts"),ALQEES_PRODUCTS.slice(0,8));
+  const drawHome=()=>renderProducts(document.getElementById("homeProducts"),ALQEES_PRODUCTS.slice(0,8));
+  drawHome();
+  document.addEventListener("alqees:inventory-loaded",drawHome);
+  loadInventory();
   const slides=[...document.querySelectorAll(".hero-slide")];
   const dotsBox=document.getElementById("heroDots");
   let current=0,timer=null;

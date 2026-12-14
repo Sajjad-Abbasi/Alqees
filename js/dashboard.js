@@ -14,6 +14,18 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   drawProfile();
+  function orderCard(order){
+    return `<article class="order-card"><div class="summary-row"><span><strong>${escapeHtml(order.id)}</strong><br><small>${new Date(order.createdAt).toLocaleString("en-PK")}</small></span>
+     <span class="status-pill">${escapeHtml(order.status)}</span></div>
+     ${order.courierTracking ? `<p>Courier tracking number: <strong>${escapeHtml(order.courierTracking)}</strong></p>` : ""}
+     ${orderSummaryHtml(order)}</article>`;
+  }
+  function drawOrders(list, note){
+    $("#statOrders").textContent = list.length;
+    $("#ordersBox").innerHTML = (list.length ? list.map(orderCard).join("")
+      : `<div class="empty">No orders yet. Orders you place while signed in will appear here on any device.</div>`)
+      + (note ? `<p class="muted">${escapeHtml(note)}</p>` : "");
+  }
   if (fb && fb.auth){
     fb.auth.onAuthStateChanged(async user => {
       const ownerEmail = (typeof ALQEES_OWNER_EMAIL !== "undefined" ? ALQEES_OWNER_EMAIL : "").toLowerCase();
@@ -29,16 +41,28 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         saveJSON("alqeesProfile", profile);
         drawProfile();
+        /* Cloud order history: orders stamped with this account's uid
+           at checkout, so history follows the customer across devices.
+           Merged with device-local orders (guest orders on this device)
+           and de-duplicated by order ID, cloud copy wins. */
+        if (fb.db){
+          try {
+            const snap = await fb.db.collection("orders").where("uid", "==", user.uid).limit(50).get();
+            const cloud = snap.docs.map(doc => Object.assign({id: doc.id}, doc.data()));
+            const byId = {};
+            orders.forEach(o => { byId[o.id] = o; });
+            cloud.forEach(o => { byId[o.id] = o; });
+            const merged = Object.values(byId)
+              .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+            drawOrders(merged, cloud.length ? "" : "No online orders for this account yet. Guest orders stay on the device where they were placed; use Track Order with your order ID and phone number for those.");
+          } catch (error) { /* keep device-local list below */ }
+        }
       }
     });
   }
-  $("#statOrders").textContent = orders.length;
   $("#statWishlist").textContent = wishlist.length;
   $("#statCart").textContent = cart.reduce((s, i) => s + i.qty, 0);
-  $("#ordersBox").innerHTML = orders.length ? orders.map(order =>
-    `<article class="order-card"><div class="summary-row"><span><strong>${escapeHtml(order.id)}</strong><br><small>${new Date(order.createdAt).toLocaleString("en-PK")}</small></span>
-     <span class="status-pill">${escapeHtml(order.status)}</span></div>${orderSummaryHtml(order)}</article>`).join("")
-    : `<div class="empty">No orders on this device yet.</div>`;
+  drawOrders(orders, "");
   const wished = wishlist.map(findProduct).filter(Boolean);
   renderProducts($("#wishlistGrid"), wished);
   if (!wished.length) $("#wishlistGrid").innerHTML = `<div class="empty">Your wishlist is empty.</div>`;

@@ -10,7 +10,31 @@ function imagePath(file){ return basePath() + "assests/images/" + file; }
 function productUrl(id){ return (document.body.dataset.productUrl || "pages/Product/Product.html") + "?id=" + id; }
 function checkoutUrl(){ return document.body.dataset.checkoutUrl || "pages/Checkout/Checkout.html"; }
 function storeComingSoon(){ return typeof ALQEES_CONFIG !== "undefined" && (ALQEES_CONFIG.launchMode === "coming-soon" || ALQEES_CONFIG.comingSoon === true); }
-function maxCartQty(product){ return product ? Math.max(0, Math.min(10, Number(product.stock) || 0)) : 0; }
+/* Live per-size inventory (Firestore "inventory/{productId}"), loaded
+   lazily by loadInventory() below. Shape: {productId: {Unstitched,S,M,L}}.
+   Until it loads (or if a product has no inventory document yet) the
+   static "stock" number in js/products.js is the fallback. */
+let ALQEES_INVENTORY = null;
+function inventoryFor(product){
+  if (!product || !ALQEES_INVENTORY) return null;
+  const doc = ALQEES_INVENTORY[product.id];
+  return doc && typeof doc === "object" ? doc : null;
+}
+/* Stock for one size: live inventory when present, else static stock. */
+function sizeStock(product, size){
+  const inv = inventoryFor(product);
+  if (inv) return Math.max(0, Number(inv[size || "Unstitched"]) || 0);
+  return product ? Math.max(0, Number(product.stock) || 0) : 0;
+}
+function productTotalStock(product){
+  const inv = inventoryFor(product);
+  if (inv) return ALQEES_SIZES.reduce((sum, s) => sum + Math.max(0, Number(inv[s]) || 0), 0);
+  return product ? Math.max(0, Number(product.stock) || 0) : 0;
+}
+function maxCartQty(product, size){
+  if (!product) return 0;
+  return Math.max(0, Math.min(10, size ? sizeStock(product, size) : productTotalStock(product)));
+}
 function findProduct(id){ return ALQEES_PRODUCTS.find(p => p.id === Number(id)); }
 function sizePriceAdd(size){ return Number((typeof ALQEES_SIZE_PRICE_ADD !== "undefined" && ALQEES_SIZE_PRICE_ADD[size]) || 0); }
 function variantPrice(product, size){ return product ? Number(product.price) + sizePriceAdd(size || "Unstitched") : 0; }
@@ -22,7 +46,7 @@ function getCart(){
   return (Array.isArray(raw) ? raw : []).map(item => {
     const p = findProduct(item.id);
     return {id: Number(item.id), size: item.size || "Unstitched",
-      qty: Math.min(Math.max(1, Number(item.qty) || 1), Math.max(1, maxCartQty(p)))};
+      qty: Math.min(Math.max(1, Number(item.qty) || 1), Math.max(1, maxCartQty(p, item.size || "Unstitched")))};
   }).filter(item => findProduct(item.id));
 }
 function saveCart(cart){ saveJSON("cart", cart); }
@@ -41,12 +65,12 @@ function deliveryChargeFor(subtotal){
 }
 function addToCart(id, size, qty, button){
   const product = findProduct(id);
-  if (storeComingSoon() || !product || !(product.stock > 0)) return getCart();
   size = ALQEES_SIZES.includes(size) ? size : "Unstitched";
+  if (storeComingSoon() || !product || !(sizeStock(product, size) > 0)) return getCart();
   qty = Math.max(1, Number(qty) || 1);
   const cart = getCart();
   const item = cart.find(x => x.id === Number(id) && x.size === size);
-  const cap = maxCartQty(product);
+  const cap = maxCartQty(product, size);
   if (item) item.qty = Math.min(cap, item.qty + qty);
   else cart.push({id: Number(id), size, qty: Math.min(cap, qty)});
   saveCart(cart); updateCartCount(); renderCart();
@@ -70,13 +94,25 @@ function makeOrderId(){
   }
   return "AQ-" + suffix;
 }
-/* SHA-256 hex of the normalized phone digits. Tracking docs store only
-   this hash, never the phone number itself. */
-async function phoneHash(phone){
+/* SHA-256 hex, salted with the order ID: hash(orderId + phone digits).
+   Tracking docs store only this hash, never the phone number itself.
+   Salting with the order ID stops offline dictionary attacks against a
+   predictable PK mobile number using a precomputed table (SEC-03).
+   phoneHash(phone) without an order ID is the OLD unsalted form, kept
+   only so Track Order can still verify orders placed before Phase 2. */
+async function phoneHash(phone, orderId){
   const digits = normalizePhone(phone);
-  const data = new TextEncoder().encode(digits);
+  const text = orderId ? String(orderId).trim().toUpperCase() + ":" + digits : digits;
+  const data = new TextEncoder().encode(text);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+/* True when the entered phone matches a tracking doc, accepting both
+   the new salted hash and the old unsalted hash (transition period). */
+async function phoneMatchesHash(phone, orderId, hash){
+  if (!hash) return false;
+  if (await phoneHash(phone, orderId) === hash) return true;
+  return await phoneHash(phone) === hash;
 }
 /* Public tracking document: status/items/totals only.
    No name, phone, city or address ever goes in here. */
@@ -87,14 +123,17 @@ function trackingPayload(order, hash){
     subtotal: order.subtotal, total: order.total,
     deliveryCharge: order.deliveryCharge, deliveryNote: order.deliveryNote || "",
     paymentMethod: order.paymentMethod, createdAt: order.createdAt,
+    courierTracking: order.courierTracking || "",
     phoneHash: hash
   };
 }
-function createOrder(customer, cart){
+function createOrder(customer, cart, options){
+  options = options || {};
   const subtotal = cartSubtotal(cart);
   const delivery = deliveryChargeFor(subtotal);
   const order = {
-    id: makeOrderId(), createdAt: new Date().toISOString(), status: "Pending",
+    id: options.id || makeOrderId(), createdAt: new Date().toISOString(), status: "Pending",
+    uid: options.uid || null, courierTracking: "", confirmationNote: "",
     customer, paymentMethod: "Cash on Delivery",
     items: cart.map(item => { const p = findProduct(item.id);
       return {id:item.id, code:p.code, name:p.name, size:item.size, qty:item.qty, price:variantPrice(p, item.size)}; }),
@@ -114,7 +153,7 @@ function findOrder(orderId, phone){
 
 function productCard(p){
   const off = p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
-  const soldOut = !(p.stock > 0);
+  const soldOut = !(productTotalStock(p) > 0);
   const comingSoon = storeComingSoon();
   const wished = getWishlist().includes(p.id);
   return `<article class="product-card">
@@ -150,7 +189,7 @@ function renderCart(){
     const key = item.id + "|" + item.size;
     return `<div class="cart-item"><img src="${imagePath(p.images[0])}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">
       <div><h3>${escapeHtml(p.name)}</h3><div class="muted">Size: ${escapeHtml(item.size)}</div><strong>${money(variantPrice(p, item.size))}</strong>
-      <div class="qty"><button data-qty="${key}|-1" aria-label="Decrease quantity">−</button><span>${item.qty}</span><button data-qty="${key}|1" aria-label="Increase quantity" ${item.qty >= maxCartQty(p) ? "disabled title=\"Maximum available quantity\"" : ""}>+</button></div></div>
+      <div class="qty"><button data-qty="${key}|-1" aria-label="Decrease quantity">−</button><span>${item.qty}</span><button data-qty="${key}|1" aria-label="Increase quantity" ${item.qty >= maxCartQty(p, item.size) ? "disabled title=\"Maximum available quantity\"" : ""}>+</button></div></div>
       <button class="remove-btn" data-remove="${key}">Remove</button></div>`;
   }).join("") : `<div class="empty"><h3>Your cart is empty</h3><p>Add a dress you love and it will appear here.</p></div>`;
   const subtotal = $("#cartSubtotal"); if (subtotal) subtotal.textContent = money(cartSubtotal(cart));
@@ -357,6 +396,71 @@ async function saveNewsletterEmail(email){
       setTimeout(() => reject(new Error("Newsletter save timed out")), 12000))
   ]);
 }
+/* --- Live inventory + checkout outbox helpers (Phase 2) --- */
+/* Loads Firestore inventory docs (public read) using the same lazy SDK
+   loader as the newsletter, so Home/Shop/Product stay light until the
+   fetch actually runs. Fires "alqees:inventory-loaded" so pages can
+   re-render with real per-size stock / sold-out states. Any failure
+   (offline, rules not published yet, no docs) silently keeps the
+   static stock fallback from js/products.js. */
+let inventoryLoadPromise = null;
+function loadInventory(){
+  if (ALQEES_INVENTORY) return Promise.resolve(ALQEES_INVENTORY);
+  if (!inventoryLoadPromise){
+    inventoryLoadPromise = (async () => {
+      const fb = await loadNewsletterFirebase();
+      const snap = await fb.db.collection("inventory").get();
+      const map = {};
+      snap.forEach(doc => { const d = doc.data() || {}; if (d.stock) map[doc.id] = d.stock; });
+      ALQEES_INVENTORY = map;
+      if (typeof document !== "undefined")
+        document.dispatchEvent(new CustomEvent("alqees:inventory-loaded"));
+      return map;
+    })().catch(error => { inventoryLoadPromise = null; return null; });
+  }
+  return inventoryLoadPromise;
+}
+/* Deterministic stock decrements for a cart: one entry per product,
+   {id, sizes:{Unstitched,S,M,L}} with the qty to subtract per size.
+   Pure function so checkout, Admin restock and tests share it. */
+function stockDecrements(items){
+  const byId = {};
+  (items || []).forEach(item => {
+    const id = Number(item.id);
+    if (!byId[id]) byId[id] = {id, sizes: {Unstitched: 0, S: 0, M: 0, L: 0}};
+    const size = ALQEES_SIZES.includes(item.size) ? item.size : "Unstitched";
+    byId[id].sizes[size] += Math.max(0, Number(item.qty) || 0);
+  });
+  return Object.values(byId).sort((a, b) => a.id - b.id);
+}
+/* Applies decrements to a stock map; returns the new map, or null when
+   any size would go below zero (not enough stock). Pure + tested. */
+function applyStockDecrement(stock, sizes){
+  const next = {};
+  for (const size of ALQEES_SIZES){
+    const have = Math.max(0, Number(stock && stock[size]) || 0);
+    const take = Math.max(0, Number(sizes && sizes[size]) || 0);
+    if (take > have) return null;
+    next[size] = have - take;
+  }
+  return next;
+}
+/* Checkout outbox: a placed order whose cloud save has not succeeded
+   yet, kept in localStorage so a retry (next visit, back online, or
+   pressing Place Order again) reuses the SAME order ID and payload
+   instead of creating a duplicate order (BUG-03/BUG-09). */
+const OUTBOX_KEY = "alqeesOrderOutbox";
+function getOutbox(){ const o = readJSON(OUTBOX_KEY, null); return o && o.order ? o : null; }
+function saveOutbox(order){ saveJSON(OUTBOX_KEY, {order, savedAt: new Date().toISOString()}); }
+function clearOutbox(){ try { localStorage.removeItem(OUTBOX_KEY); } catch (error) {} }
+/* Same cart + same customer phone as the pending outbox order? Then a
+   re-submit is a retry of that order, not a new order. */
+function outboxMatches(order, customer, cart){
+  if (!order || !customer) return false;
+  if (normalizePhone(order.customer && order.customer.phone) !== normalizePhone(customer.phone)) return false;
+  const key = items => (items || []).map(i => i.id + "|" + i.size + "|" + i.qty).sort().join(",");
+  return key(order.items) === key(cart);
+}
 function initAlqees(){
   applyConfig(); updateCartCount(); renderCart(); initAccountButton();
   document.addEventListener("click", e => {
@@ -369,7 +473,7 @@ function initAlqees(){
     const qty = e.target.closest("[data-qty]");
     if (qty){ const [id, size, delta] = qty.dataset.qty.split("|");
       let cart = getCart(); const item = cart.find(x => x.id === Number(id) && x.size === size);
-      if (item){ item.qty = Math.min(maxCartQty(findProduct(item.id)), item.qty + Number(delta));
+      if (item){ item.qty = Math.min(maxCartQty(findProduct(item.id), item.size), item.qty + Number(delta));
         if (item.qty < 1) cart = cart.filter(x => !(x.id === Number(id) && x.size === size));
         saveCart(cart); updateCartCount(); renderCart(); document.dispatchEvent(new CustomEvent("alqees:cart-changed")); } }
     const remove = e.target.closest("[data-remove]");
@@ -435,4 +539,4 @@ if (typeof document !== "undefined"){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAlqees);
   else initAlqees();
 }
-if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder, storeComingSoon, maxCartQty, isValidNewsletterEmail};
+if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, phoneMatchesHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder, storeComingSoon, maxCartQty, sizeStock, productTotalStock, stockDecrements, applyStockDecrement, outboxMatches, isValidNewsletterEmail};

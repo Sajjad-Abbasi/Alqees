@@ -64,7 +64,13 @@ existing product entry and change its code, name, category
 (`winter` or `summer`), fabric, pieces, description, stock, price and
 image file names. The `price` field is the Unstitched price; S, M and L
 share one stitched price set by `ALQEES_SIZE_PRICE_ADD` in the same file.
-Set `stock` to `0` to show a product as Sold Out.
+Set `stock` to `0` to show a product as Sold Out. That catalog number
+is only the fallback: live per-size stock lives in Firestore
+(`inventory/{productId}`) and is managed in Admin under "Stock (Live
+Inventory)" - click "Initialize Stock from Catalog" once, then set
+real Unstitched/S/M/L numbers. Checkout subtracts stock automatically
+per size when an order is placed, and cancelling an order in Admin
+returns it.
 
 For photos, export responsive WebP sizes (480px, 800px and 1200px wide)
 instead of uploading camera-original files, so the site stays fast on

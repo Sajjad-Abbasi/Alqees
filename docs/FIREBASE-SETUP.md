@@ -15,33 +15,57 @@ The owner's own Firebase project is created and connected:
 ## How the website uses Firebase
 
 The Firebase SDK loads only on Checkout, Track Order, Contact, Sign In,
-Sign Up, Dashboard and Admin pages, so Home/Shop/Product stay light.
-The one exception is the footer newsletter form (present on every
-page): its SDK is lazy-loaded only when a visitor actually subscribes,
-so normal page views still load no Firebase code.
+Sign Up, Dashboard and Admin pages. On Home/Shop/Product it is
+lazy-loaded in the background only to fetch live per-size stock
+(inventory) after the page has rendered, and for the footer newsletter
+form only when a visitor actually subscribes; first paint never waits
+for Firebase, and any failure falls back to the static catalog stock.
 
 - Order IDs are `AQ-XXXXXX` (6 random characters from an unambiguous
   set, ~887 million combinations), short so customers can write them
   easily. Rules also accept the older long format during transition.
-- Checkout writes the full order (with customer details) to
-  `orders/{orderId}` and a public tracking copy (status, items, totals and a
-  SHA-256 hash of the phone number only - no name, phone, city or address)
-  to `tracking/{orderId}` in ONE atomic Firestore batch, and also keeps a
-  local copy. Either both documents are saved online or neither is; if the
-  batch fails, the customer is told honestly on the success page.
+- Checkout writes the full order (with customer details, plus `uid`
+  when signed in or null for guest, and empty `courierTracking` /
+  `confirmationNote`) to `orders/{orderId}`, a public tracking copy
+  (status, items, totals, courier number and a SHA-256 hash of
+  orderId + phone only - no name, phone, city or address) to
+  `tracking/{orderId}`, and per-size inventory decrements, all in ONE
+  Firestore transaction. Either everything saves or nothing does.
+  Products without an inventory document yet use the static catalog
+  stock and are not decremented. If live stock is insufficient the
+  order is refused with a clear message and the cart is kept. A
+  failed cloud save stays in a localStorage outbox and retries with
+  the SAME order ID on the next checkout visit / when back online,
+  so retries and double-taps cannot create duplicate orders or
+  decrement stock twice (the transaction first checks the public
+  tracking doc, which commits atomically with the order).
 - Track Order reads `tracking/{orderId}` only and verifies the entered
-  phone number against its hash, then falls back to orders saved on the
-  device. Full orders are never readable by the public.
+  phone against its salted hash (the old unsalted hash is also
+  accepted for orders placed before Phase 2), shows the courier
+  tracking number when the owner has added one, then falls back to
+  orders saved on the device. Full orders are never readable by the
+  public; a signed-in customer can read only orders stamped with
+  their own uid, which powers the dashboard cloud order history.
+- Live stock lives in `inventory/{productId}` as
+  `{productId, code, stock:{Unstitched,S,M,L}, lastOrderId, updatedAt}`.
+  Anyone may read it (Shop/Product show per-size sold-out states).
+  The owner creates/edits it in Admin ("Initialize Stock from
+  Catalog" once, then per-size numbers). Checkout may only decrease
+  it by exactly the ordered qty, enforced by rules against the order
+  created in the same transaction. Cancelling an order in Admin
+  returns its items to stock; un-cancelling subtracts them again.
 - Contact writes to the `messages` collection, with a local fallback.
 - Sign Up / Sign In use Firebase Email/Password accounts. Profile details
   (name, phone, city) are saved in `users/{uid}`. Passwords are never
   stored by the website.
 - Admin shows online orders only to the owner account, newest first by
   the server timestamp (`serverCreatedAt`, with a client-side sort
-  fallback for older orders). Status updates (Pending, Confirmed,
-  Shipped, Delivered, Cancelled) are saved to both the `orders` and
-  `tracking` documents in one atomic batch (merge-set, so tracking is
-  created for older orders that do not have one yet).
+  fallback for older orders), with search (ID/name/phone/city/courier)
+  and a status filter. Status (Pending, Confirmed, Shipped,
+  Delivered, Cancelled), courier tracking number and a private
+  confirmation note are saved to `orders` and (status + courier only)
+  `tracking` in one atomic batch (merge-set, so tracking is created
+  for older orders that do not have one yet).
   Orders saved in the current browser are shown separately and are visible
   to anyone using that browser.
 - The footer newsletter form writes `{email, createdAt, serverCreatedAt}`
@@ -63,9 +87,12 @@ steps. Summary:
   the store's new email verification flow and Admin access is
   re-tested.
 - `orders/{orderId}`: anyone may create a valid new order (required fields,
-  status must start as "Pending", sensible size limits); only the owner
-  account can get, list, update or delete full orders. Customer name,
-  phone and address are never publicly readable. Item validation: 1-20
+  status must start as "Pending", `uid` null for guest or the caller's
+  own uid, courier/note empty, sensible size limits). The owner can
+  get/list/delete and update only status/courierTracking/
+  confirmationNote; a signed-in customer can get/list only orders
+  with their own uid. Customer name, phone and address are never
+  publicly readable. Item validation: 1-20
   items, and each of the first 8 items must be exactly
   `{id, code, name, size, qty, price}` with size in Unstitched/S/M/L,
   qty an integer 1-10, price Rs. 100-1,000,000 (sample prices are
@@ -74,10 +101,18 @@ steps. Summary:
   `subtotal + deliveryCharge` (null delivery counts as 0), and for up
   to 8 items `subtotal` must be at least the sum of `price x qty`.
 - `tracking/{orderId}`: anyone may create a valid tracking document (no
-  customer field allowed, phone stored only as a SHA-256 hash, same item
-  and totals validation as orders) and read one by its exact order ID;
-  only the owner can list, update or delete. The owner may also create
-  tracking directly so Admin can repair older orders.
+  customer field allowed, phone stored only as a salted SHA-256 hash,
+  courier number empty at create, same item and totals validation as
+  orders) and read one by its exact order ID; only the owner can list
+  or delete, and owner updates may touch only tracking fields with a
+  valid status. The owner may also create tracking directly so Admin
+  can repair older orders.
+- `inventory/{productId}`: anyone may read live per-size stock. Only
+  the owner may create/delete or set stock freely. A checkout update
+  may change only stock/lastOrderId/updatedAt, may only decrease each
+  size, by exactly the qty of that product/size in the order created
+  in the same transaction (rules read it back with `getAfter`), and
+  never below zero.
 - `users/{userId}`: a signed-in customer can access only their own
   profile, whitelisted to `name, email, phone, city, createdAt` with
   type/length checks (`createdAt` may be an ISO string or a timestamp).
@@ -100,7 +135,12 @@ call is the backstop):
   items sum. The owner verifies items and total against the product
   list before confirming/dispatching every COD order.
 - Public create (orders, tracking, messages, newsletter) still has no
-  rate limit. App Check is the planned fix - see below.
+  rate limit. App Check is the planned fix - see below. The same
+  applies to stock: a fake COD order reserves real stock until the
+  owner cancels it (cancelling restocks), so confirm orders promptly.
+- For carts with more than 8 distinct items the exact-qty stock
+  check falls back to decrease-only (max 10 per size), matching the
+  item-validation limit above.
 
 Apply order: (1) verify the owner email, (2) publish the new rules in
 the Firebase console, (3) push the matching website package in the
@@ -203,16 +243,47 @@ service cloud.firestore {
               : data.subtotal > 0);
     }
 
+    function validStockMap(stock) {
+      return stock is map
+        && stock.keys().hasAll(['Unstitched', 'S', 'M', 'L'])
+        && stock.keys().hasOnly(['Unstitched', 'S', 'M', 'L'])
+        && stock.Unstitched is int && stock.Unstitched >= 0 && stock.Unstitched <= 10000
+        && stock.S is int && stock.S >= 0 && stock.S <= 10000
+        && stock.M is int && stock.M >= 0 && stock.M <= 10000
+        && stock.L is int && stock.L >= 0 && stock.L <= 10000;
+    }
+    // Qty of one product+size across the first 8 validated order items.
+    function orderQtyFor(items, productId, size) {
+      return (items.size() >= 1 && items[0].id == productId && items[0].size == size ? items[0].qty : 0)
+        + (items.size() >= 2 && items[1].id == productId && items[1].size == size ? items[1].qty : 0)
+        + (items.size() >= 3 && items[2].id == productId && items[2].size == size ? items[2].qty : 0)
+        + (items.size() >= 4 && items[3].id == productId && items[3].size == size ? items[3].qty : 0)
+        + (items.size() >= 5 && items[4].id == productId && items[4].size == size ? items[4].qty : 0)
+        + (items.size() >= 6 && items[5].id == productId && items[5].size == size ? items[5].qty : 0)
+        + (items.size() >= 7 && items[6].id == productId && items[6].size == size ? items[6].qty : 0)
+        + (items.size() >= 8 && items[7].id == productId && items[7].size == size ? items[7].qty : 0);
+    }
+    function validStatus(status) {
+      return status in ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
+    }
+
     match /orders/{orderId} {
       allow create: if isValidOrderId(orderId)
         && request.resource.data.keys().hasAll([
-             'id', 'createdAt', 'status', 'customer', 'paymentMethod',
+             'id', 'createdAt', 'status', 'uid', 'courierTracking',
+             'confirmationNote', 'customer', 'paymentMethod',
              'items', 'subtotal', 'deliveryCharge', 'total',
              'deliveryNote', 'cloudSaved', 'serverCreatedAt'])
         && request.resource.data.keys().hasOnly([
-             'id', 'createdAt', 'status', 'customer', 'paymentMethod',
+             'id', 'createdAt', 'status', 'uid', 'courierTracking',
+             'confirmationNote', 'customer', 'paymentMethod',
              'items', 'subtotal', 'deliveryCharge', 'total',
              'deliveryNote', 'cloudSaved', 'serverCreatedAt'])
+        && (request.resource.data.uid == null
+            || (request.auth != null
+                && request.resource.data.uid == request.auth.uid))
+        && request.resource.data.courierTracking == ''
+        && request.resource.data.confirmationNote == ''
         && request.resource.data.id == orderId
         && request.resource.data.status == 'Pending'
         && request.resource.data.createdAt is string
@@ -246,7 +317,21 @@ service cloud.firestore {
         && request.resource.data.customer.note.size() <= 500
         && request.resource.data.customer.email is string
         && request.resource.data.customer.email.size() <= 120;
-      allow get, list, update, delete: if isOwner();
+      // Owner: full read/list/delete. Signed-in customer: only orders
+      // stamped with their own uid (dashboard cloud history; the
+      // dashboard query is where uid == own uid, which rules can prove).
+      allow get, list: if isOwner()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+      // Owner may change only the fulfilment fields, nothing else.
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'courierTracking', 'confirmationNote'])
+        && validStatus(request.resource.data.status)
+        && request.resource.data.courierTracking is string
+        && request.resource.data.courierTracking.size() <= 80
+        && request.resource.data.confirmationNote is string
+        && request.resource.data.confirmationNote.size() <= 300;
+      allow delete: if isOwner();
     }
 
     match /tracking/{orderId} {
@@ -257,11 +342,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll([
              'id', 'status', 'items', 'subtotal', 'total',
              'deliveryCharge', 'deliveryNote', 'paymentMethod',
-             'createdAt', 'serverCreatedAt', 'phoneHash'])
+             'createdAt', 'serverCreatedAt', 'courierTracking', 'phoneHash'])
         && request.resource.data.keys().hasOnly([
              'id', 'status', 'items', 'subtotal', 'total',
              'deliveryCharge', 'deliveryNote', 'paymentMethod',
-             'createdAt', 'serverCreatedAt', 'phoneHash'])
+             'createdAt', 'serverCreatedAt', 'courierTracking', 'phoneHash'])
+        && request.resource.data.courierTracking == ''
         && !('customer' in request.resource.data)
         && request.resource.data.id == orderId
         && request.resource.data.status == 'Pending'
@@ -277,7 +363,74 @@ service cloud.firestore {
         && validDelivery(request.resource.data)
         && validTotals(request.resource.data));
       allow get: if true;
-      allow list, update, delete: if isOwner();
+      allow list, delete: if isOwner();
+      // Owner syncs status/courier from Admin (set+merge of the public
+      // payload). Only tracking fields may change, status must stay
+      // valid, and no customer/PII field can ever be added.
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['id', 'status', 'items', 'subtotal', 'total',
+                       'deliveryCharge', 'deliveryNote', 'paymentMethod',
+                       'createdAt', 'serverCreatedAt', 'courierTracking',
+                       'phoneHash'])
+        && !('customer' in request.resource.data)
+        && validStatus(request.resource.data.status)
+        && request.resource.data.courierTracking is string
+        && request.resource.data.courierTracking.size() <= 80;
+    }
+
+    match /inventory/{productId} {
+      // Live per-size stock. Public read (Shop/Product show it).
+      allow get, list: if true;
+      // Owner creates/edits/deletes freely (Admin stock editor +
+      // Initialize Stock). Shape is still validated.
+      allow create: if isOwner()
+        && request.resource.data.keys().hasAll(
+             ['productId', 'code', 'stock', 'lastOrderId', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(
+             ['productId', 'code', 'stock', 'lastOrderId', 'updatedAt'])
+        && request.resource.data.productId is int
+        && request.resource.data.code is string
+        && request.resource.data.code.size() <= 30
+        && validStockMap(request.resource.data.stock)
+        && request.resource.data.lastOrderId is string
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if isOwner();
+      allow update: if isOwner()
+        ? (request.resource.data.keys().hasOnly(
+             ['productId', 'code', 'stock', 'lastOrderId', 'updatedAt'])
+           && validStockMap(request.resource.data.stock))
+        : (
+          // Customer checkout decrement, in the same transaction that
+          // creates the order named by lastOrderId. Only stock,
+          // lastOrderId and updatedAt may change; every size may only
+          // decrease, by exactly the ordered qty for this product
+          // (first 8 items; larger carts fall back to max-10 decrease),
+          // and never below zero (validStockMap enforces >= 0).
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['stock', 'lastOrderId', 'updatedAt'])
+          && validStockMap(request.resource.data.stock)
+          && isValidOrderId(request.resource.data.lastOrderId)
+          && request.resource.data.updatedAt is timestamp
+          && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.status == 'Pending'
+          && request.resource.data.stock.Unstitched <= resource.data.stock.Unstitched
+          && request.resource.data.stock.S <= resource.data.stock.S
+          && request.resource.data.stock.M <= resource.data.stock.M
+          && request.resource.data.stock.L <= resource.data.stock.L
+          && (getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.items.size() > 8
+              ? (resource.data.stock.Unstitched - request.resource.data.stock.Unstitched <= 10
+                 && resource.data.stock.S - request.resource.data.stock.S <= 10
+                 && resource.data.stock.M - request.resource.data.stock.M <= 10
+                 && resource.data.stock.L - request.resource.data.stock.L <= 10)
+              : (resource.data.stock.Unstitched - request.resource.data.stock.Unstitched
+                   == orderQtyFor(getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.items, resource.data.productId, 'Unstitched')
+                 && resource.data.stock.S - request.resource.data.stock.S
+                   == orderQtyFor(getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.items, resource.data.productId, 'S')
+                 && resource.data.stock.M - request.resource.data.stock.M
+                   == orderQtyFor(getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.items, resource.data.productId, 'M')
+                 && resource.data.stock.L - request.resource.data.stock.L
+                   == orderQtyFor(getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.items, resource.data.productId, 'L')))
+        );
     }
 
     match /users/{userId} {
@@ -358,19 +511,25 @@ service cloud.firestore {
    email through the store's verification flow and Admin is re-tested).
 2. Publish the rules from `docs/FIREBASE-RULES.txt` and push the matching
    website package in the same sitting.
-3. Place one test order AFTER publishing and confirm it appears in
-   Firestore `orders` and `tracking` (both, from the atomic batch), and
-   that `tracking` contains no name, phone or address. Also test one
-   multi-item order (2-3 items, mixed sizes) so item validation passes
-   on a realistic cart.
+3. In Admin, click "Initialize Stock from Catalog" once and set real
+   per-size stock for the test product. Place one test order AFTER
+   publishing (signed in as a test customer) and confirm it appears in
+   Firestore `orders` (with that customer's `uid`) and `tracking`
+   (no name, phone or address), and that inventory decreased by
+   exactly the ordered qty per size. Also test one multi-item order
+   (2-3 items, mixed sizes) and one guest order (`uid` null).
 4. Track it from a different browser/device with order ID + phone; a wrong
-   phone number must show "No order was found".
+   phone number must show "No order was found". Set a size's stock to
+   0 in Admin and confirm Shop/Product show it sold out.
 5. Create a test customer account and confirm it cannot see Admin orders,
-   and that its `users/{uid}` profile saved with only the whitelisted
-   fields.
-6. Sign in to Admin with the verified owner account, confirm orders are
-   newest-first, change the test order status, and confirm Track Order
-   shows the new status (order + tracking updated in one batch).
+   that its dashboard shows its own cloud orders (and not the guest
+   order), and that its `users/{uid}` profile saved with only the
+   whitelisted fields.
+6. Sign in to Admin with the owner account, confirm orders are
+   newest-first, search/filter them, set status Shipped plus a courier
+   tracking number and confirmation note, and confirm Track Order
+   shows the new status and courier number. Then cancel the test
+   order and confirm its stock returned to inventory.
 7. Submit the footer newsletter form once from the Home page (no Firebase
    pre-loaded there) and confirm the entry appears in Firestore
    `newsletter`; the thank-you message must appear only after saving.

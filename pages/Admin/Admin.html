@@ -38,9 +38,17 @@
 <section class="page-hero"><div class="container"><div class="eyebrow">ALQEES Admin</div><h1>Store Admin</h1><p>Online orders, orders on this device, and products.</p></div></section>
 <section class="container page-wrap">
 <div class="notice"><strong>Important:</strong> Online orders below are protected by Firebase sign-in and Firestore security rules, and are visible only to the store owner account. Orders on this device are visible to anyone using this browser.</div>
-<div class="card"><h2>Online Orders</h2><p id="cloudStats" class="muted"></p><div id="cloudOrders"></div></div>
+<div class="card"><h2>Online Orders</h2><p id="cloudStats" class="muted"></p>
+<div class="form-grid" style="grid-template-columns:1fr 220px;margin-bottom:16px">
+<div class="field"><label for="orderSearch">Search orders</label><input id="orderSearch" type="search" placeholder="Order ID, name, phone or city"></div>
+<div class="field"><label for="orderStatusFilter">Status</label><select id="orderStatusFilter"><option value="">All statuses</option><option>Pending</option><option>Confirmed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></div>
+</div><div id="cloudOrders"></div></div>
 <div class="card" style="margin-top:22px"><h2>Orders on This Device</h2><p id="adminStats" class="muted"></p><div id="adminOrders"></div>
 <p style="margin-top:18px"><button class="btn" id="exportOrdersBtn">Export Orders as JSON</button></p></div>
+<div class="card" style="margin-top:22px"><h2>Stock (Live Inventory)</h2>
+<p class="muted">Per-size stock in Firestore. Checkout subtracts stock automatically when an order is placed. Products without live stock below still use the sample stock number in js/products.js.</p>
+<p><button class="btn" id="initStockBtn">Initialize Stock from Catalog</button></p>
+<p id="stockMsg" class="muted" role="status"></p><div id="adminStock"></div></div>
 <div class="card" style="margin-top:22px"><h2>Products (Sample Catalog)</h2><div id="adminProducts"></div></div>
 </section>
 </main>

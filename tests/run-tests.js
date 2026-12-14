@@ -27,12 +27,45 @@ const A = sandbox.module.exports, P = vm.runInContext("ALQEES_PRODUCTS", sandbox
     const h=await A.phoneHash("0300-0000000"); assert.match(h,/^[0-9a-f]{64}$/);
     assert.strictEqual(h, await A.phoneHash("+92 300 0000000"));
     assert.notStrictEqual(h, await A.phoneHash("03011111111")); });
-  await ok("tracking payload has no PII", async () => {
-    const o={id:"AQ-ABC234",status:"Pending",customer:{name:"X",phone:"0300",email:"a@b.c"},
+  await ok("salted phone hash + transition", async () => {
+    const salted=await A.phoneHash("0300-0000000","AQ-ABC234");
+    assert.match(salted,/^[0-9a-f]{64}$/);
+    assert.notStrictEqual(salted, await A.phoneHash("0300-0000000")); /* differs from old unsalted */
+    assert.notStrictEqual(salted, await A.phoneHash("0300-0000000","AQ-XYZ789")); /* per-order salt */
+    assert.strictEqual(salted, await A.phoneHash("+92 300 0000000","aq-abc234")); /* normalized */
+    assert.ok(await A.phoneMatchesHash("03000000000","AQ-ABC234",salted));
+    assert.ok(await A.phoneMatchesHash("03000000000","AQ-ABC234",await A.phoneHash("03000000000"))); /* old hash still tracks */
+    assert.ok(!(await A.phoneMatchesHash("03011111111","AQ-ABC234",salted))); });
+  await ok("tracking payload has no PII, carries courier", async () => {
+    const o={id:"AQ-ABC234",status:"Shipped",courierTracking:"TCS-123",customer:{name:"X",phone:"0300",email:"a@b.c"},
       items:[{id:1,code:"AQ-01",name:"N",size:"M",qty:1,price:100}],subtotal:100,total:100,
       deliveryCharge:null,deliveryNote:"",paymentMethod:"Cash on Delivery",createdAt:"2026-01-01"};
     const t=A.trackingPayload(o,"a".repeat(64));
-    assert.ok(!("customer" in t)); assert.ok(!JSON.stringify(t).includes("0300")); });
+    assert.ok(!("customer" in t)); assert.ok(!JSON.stringify(t).includes("a@b.c"));
+    assert.strictEqual(t.courierTracking,"TCS-123"); });
+  await ok("stock decrements grouped per size", () => {
+    const d=A.stockDecrements([{id:2,size:"M",qty:2},{id:2,size:"S",qty:1},{id:1,size:"Unstitched",qty:3},{id:2,size:"M",qty:1}]);
+    assert.strictEqual(JSON.stringify(d),JSON.stringify([{id:1,sizes:{Unstitched:3,S:0,M:0,L:0}},{id:2,sizes:{Unstitched:0,S:1,M:3,L:0}}])); });
+  await ok("applyStockDecrement exact + floor", () => {
+    const stock={Unstitched:5,S:2,M:3,L:0};
+    assert.strictEqual(JSON.stringify(A.applyStockDecrement(stock,{Unstitched:5,S:0,M:3,L:0})),
+      JSON.stringify({Unstitched:0,S:2,M:0,L:0}));
+    assert.strictEqual(A.applyStockDecrement(stock,{Unstitched:0,S:3,M:0,L:0}),null); /* not enough S */
+    assert.strictEqual(A.applyStockDecrement(stock,{Unstitched:0,S:0,M:0,L:1}),null); /* L already 0 */ });
+  await ok("createOrder uid + fulfilment fields", () => {
+    const cust={name:"Test",phone:"03000000000",city:"Lahore",address:"Test address here",note:"",email:""};
+    const guest=A.createOrder(cust,[{id:1,size:"M",qty:1}]);
+    assert.strictEqual(guest.uid,null); assert.strictEqual(guest.courierTracking,"");
+    assert.strictEqual(guest.confirmationNote,""); assert.strictEqual(guest.status,"Pending");
+    const signed=A.createOrder(cust,[{id:1,size:"M",qty:1}],{uid:"uid-123"});
+    assert.strictEqual(signed.uid,"uid-123");
+    const retry=A.createOrder(cust,[{id:1,size:"M",qty:1}],{uid:"uid-123",id:guest.id});
+    assert.strictEqual(retry.id,guest.id); /* deterministic id for outbox retry */ });
+  await ok("outbox match = same phone + cart only", () => {
+    const order={customer:{phone:"0300-0000000"},items:[{id:1,size:"M",qty:1},{id:2,size:"S",qty:2}]};
+    assert.ok(A.outboxMatches(order,{phone:"+92 300 0000000"},[{id:2,size:"S",qty:2},{id:1,size:"M",qty:1}]));
+    assert.ok(!A.outboxMatches(order,{phone:"03011111111"},[{id:1,size:"M",qty:1},{id:2,size:"S",qty:2}]));
+    assert.ok(!A.outboxMatches(order,{phone:"03000000000"},[{id:1,size:"M",qty:2},{id:2,size:"S",qty:2}])); });
   await ok("internal links exist", () => {
     const htmls=[]; (function walk(d){ for(const e of fs.readdirSync(d,{withFileTypes:true})){
       if(e.isDirectory()) walk(path.join(d,e.name)); else if(e.name.endsWith(".html")) htmls.push(path.join(d,e.name)); } })(root);
@@ -44,7 +77,9 @@ const A = sandbox.module.exports, P = vm.runInContext("ALQEES_PRODUCTS", sandbox
         checked++; if(!fs.existsSync(target)) missing.push(path.relative(root,f)+" -> "+u); } }
     assert.ok(checked>300, "checked "+checked); assert.deepStrictEqual(missing,[]); });
   await ok("rules file sanity", () => { const r=fs.readFileSync(path.join(root,"docs/FIREBASE-RULES.txt"),"utf8");
-    ["rules_version = '2'","match /orders/","match /tracking/","match /users/","match /messages/","email_verified","newsletter"].forEach(s=>assert.ok(r.includes(s),"missing "+s)); });
+    ["rules_version = '2'","match /orders/","match /tracking/","match /users/","match /messages/","match /inventory/","email_verified","newsletter","getAfter","orderQtyFor","courierTracking","confirmationNote","resource.data.uid == request.auth.uid"].forEach(s=>assert.ok(r.includes(s),"missing "+s));
+    const setup=fs.readFileSync(path.join(root,"docs/FIREBASE-SETUP.md"),"utf8");
+    assert.ok(setup.includes("match /inventory/"),"setup rules copy synced"); });
   await ok("sitemap + canonical", () => { const s=fs.readFileSync(path.join(root,"sitemap.xml"),"utf8");
     for(let i=1;i<=8;i++) assert.ok(s.includes("id="+i),"sitemap id "+i);
     assert.ok(fs.readFileSync(path.join(root,"index.html"),"utf8").includes('rel="canonical"')); });

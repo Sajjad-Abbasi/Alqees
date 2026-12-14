@@ -45,4 +45,6 @@ document.addEventListener("DOMContentLoaded",()=>{
     el.closest("label").append(" ("+count+")");
   });
   apply();
+  document.addEventListener("alqees:inventory-loaded", apply);
+  loadInventory();
 });

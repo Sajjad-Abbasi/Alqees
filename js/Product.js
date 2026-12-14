@@ -32,13 +32,34 @@ document.addEventListener("DOMContentLoaded", () => {
       ? "Unstitched price. Select S, M or L for stitched price."
       : "Stitched size " + size + " includes " + money(sizePriceAdd(size)) + " stitching.";
   }
-  const soldOut = !(product.stock > 0);
   const comingSoon = typeof storeComingSoon === "function" && storeComingSoon();
-  $("#productStock").textContent = comingSoon ? "Coming soon. Our first collection is on its way \u2014 ordering opens at launch." : (soldOut ? "Sold out. This piece is not available to order right now." : "In stock (sample stock: " + product.stock + ")");
-  if (comingSoon || soldOut){
+  /* Live per-size stock when an inventory document exists, otherwise
+     the static sample stock. Re-run when inventory finishes loading. */
+  function refreshStock(){
+    const inv = inventoryFor(product);
+    const left = sizeStock(product, size);
+    const soldOut = !(productTotalStock(product) > 0);
+    const sizeSoldOut = !(left > 0);
+    $("#productStock").textContent = comingSoon
+      ? "Coming soon. Our first collection is on its way \u2014 ordering opens at launch."
+      : soldOut ? "Sold out. This piece is not available to order right now."
+      : sizeSoldOut ? "Size " + size + " is sold out. Please choose another size."
+      : inv ? "In stock: " + left + " left in size " + size + "."
+      : "In stock (sample stock: " + product.stock + ")";
     ["#addToCartBtn", "#buyNowBtn", "#stickyAddBtn"].forEach(sel => {
-      const b = $(sel); if (b){ b.disabled = true; b.textContent = comingSoon ? "Coming Soon" : "Sold Out"; }
+      const b = $(sel); if (!b) return;
+      b.disabled = comingSoon || soldOut || sizeSoldOut;
+      b.textContent = comingSoon ? "Coming Soon" : (soldOut || sizeSoldOut) ? "Sold Out"
+        : sel === "#buyNowBtn" ? "Buy Now - Cash on Delivery" : "Add to Cart";
     });
+    qty = Math.min(qty, Math.max(1, maxCartQty(product, size)));
+    $("#qtyValue").textContent = qty;
+    $$(".size-btn", sizeRow).forEach(b => {
+      const s = b.dataset.size;
+      b.disabled = !comingSoon && !(sizeStock(product, s) > 0);
+      b.title = b.disabled ? "Sold out in this size" : "";
+    });
+    return soldOut || sizeSoldOut;
   }
   $("#productDescription").textContent = product.description;
   $("#productFabric").textContent = product.fabric;
@@ -73,16 +94,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const sizeRow = $("#sizeRow");
   sizeRow.innerHTML = ALQEES_SIZES.map(s =>
     `<button class="size-btn ${s === size ? "active" : ""}" data-size="${s}">${s}<small>${money(variantPrice(product, s))}</small></button>`).join("");
-  sizeRow.addEventListener("click", e => { const b = e.target.closest("[data-size]"); if (!b) return;
-    size = b.dataset.size; $$(".size-btn", sizeRow).forEach(x => x.classList.toggle("active", x === b)); updatePrice(); });
+  sizeRow.addEventListener("click", e => { const b = e.target.closest("[data-size]"); if (!b || b.disabled) return;
+    size = b.dataset.size; $$(".size-btn", sizeRow).forEach(x => x.classList.toggle("active", x === b)); updatePrice(); refreshStock(); });
   updatePrice();
+  refreshStock();
+  document.addEventListener("alqees:inventory-loaded", refreshStock);
+  loadInventory();
   $("#qtyMinus").addEventListener("click", () => { qty = Math.max(1, qty - 1); $("#qtyValue").textContent = qty; });
-  $("#qtyPlus").addEventListener("click", () => { qty = Math.min(maxCartQty(product) || 1, qty + 1); $("#qtyValue").textContent = qty; });
-  const add = btn => { if (!comingSoon && !soldOut) addToCart(product.id, size, qty, btn); };
+  $("#qtyPlus").addEventListener("click", () => { qty = Math.min(maxCartQty(product, size) || 1, qty + 1); $("#qtyValue").textContent = qty; });
+  const add = btn => { if (!comingSoon && sizeStock(product, size) > 0) addToCart(product.id, size, qty, btn); };
   $("#addToCartBtn").addEventListener("click", e => add(e.currentTarget));
   $("#stickyAddBtn").addEventListener("click", e => add(e.currentTarget));
-  $("#buyNowBtn").addEventListener("click", () => { if (comingSoon || soldOut) return; addToCart(product.id, size, qty); location.href = checkoutUrl(); });
+  $("#buyNowBtn").addEventListener("click", () => { if (comingSoon || !(sizeStock(product, size) > 0)) return; addToCart(product.id, size, qty); location.href = checkoutUrl(); });
   const related = ALQEES_PRODUCTS.filter(p => p.id !== product.id && p.category === product.category)
     .concat(ALQEES_PRODUCTS.filter(p => p.id !== product.id && p.category !== product.category)).slice(0, 4);
   renderProducts($("#relatedProducts"), related);
+  document.addEventListener("alqees:inventory-loaded", () => renderProducts($("#relatedProducts"), related));
 });
