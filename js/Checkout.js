@@ -1,5 +1,13 @@
 document.addEventListener("DOMContentLoaded", () => {
   const form = $("#checkoutForm"), summary = $("#checkoutSummary"), emptyBox = $("#checkoutEmpty");
+  const comingSoon = typeof storeComingSoon === "function" && storeComingSoon();
+  if (comingSoon){
+    form.style.display = "none";
+    emptyBox.style.display = "block";
+    emptyBox.innerHTML = "<h3>Opening Soon</h3><p>Our first collection is coming soon. Ordering will open at launch.</p>";
+    summary.innerHTML = "";
+    return;
+  }
   function drawSummary(){
     const cart = getCart();
     emptyBox.style.display = cart.length ? "none" : "block";

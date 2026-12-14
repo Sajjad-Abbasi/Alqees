@@ -17,6 +17,12 @@
 */
 const ALQEES_CONFIG = {
   storeName: "ALQEES",
+  // COMING SOON GUARD (one-line launch switch):
+  // "coming-soon" = orders closed, "Coming Soon" shown, placeholder
+  // WhatsApp number hidden. At real launch change this ONE line to
+  // launchMode: "live", after real products + real WhatsApp number
+  // + delivery/exchange settings are in.
+  launchMode: "coming-soon",
   // Fill these only with real, public business details. Empty means hidden.
   // Placeholder number shown in the top bar for now.
   // Replace with real WhatsApp number before launch (format: 923001234567).

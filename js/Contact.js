@@ -1,6 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
   const details = [];
-  if (ALQEES_CONFIG.whatsappNumber) details.push(`<p><strong>WhatsApp:</strong> <a href="https://wa.me/${ALQEES_CONFIG.whatsappNumber.replace(/\D/g,"")}">${escapeHtml(ALQEES_CONFIG.whatsappNumber)}</a></p>`);
+  if (ALQEES_CONFIG.whatsappNumber && !whatsappIsPlaceholder() && !storeComingSoon())
+    details.push(`<p><strong>WhatsApp:</strong> <a href="https://wa.me/${ALQEES_CONFIG.whatsappNumber.replace(/\D/g,"")}">${escapeHtml(ALQEES_CONFIG.whatsappNumber)}</a></p>`);
+  else
+    details.push(`<p><strong>WhatsApp:</strong> Coming soon. Our number will be added before launch.</p>`);
   if (ALQEES_CONFIG.businessEmail) details.push(`<p><strong>Email:</strong> <a href="mailto:${escapeHtml(ALQEES_CONFIG.businessEmail)}">${escapeHtml(ALQEES_CONFIG.businessEmail)}</a></p>`);
   $("#contactDetails").innerHTML = details.length ? details.join("")
     : `<p class="muted">Public contact details will be added before launch.</p>`;

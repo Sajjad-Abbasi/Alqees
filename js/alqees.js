@@ -9,6 +9,8 @@ function basePath(){ return document.body.dataset.base || ""; }
 function imagePath(file){ return basePath() + "assests/images/" + file; }
 function productUrl(id){ return (document.body.dataset.productUrl || "pages/Product/Product.html") + "?id=" + id; }
 function checkoutUrl(){ return document.body.dataset.checkoutUrl || "pages/Checkout/Checkout.html"; }
+function storeComingSoon(){ return typeof ALQEES_CONFIG !== "undefined" && (ALQEES_CONFIG.launchMode === "coming-soon" || ALQEES_CONFIG.comingSoon === true); }
+function maxCartQty(product){ return product ? Math.max(0, Math.min(10, Number(product.stock) || 0)) : 0; }
 function findProduct(id){ return ALQEES_PRODUCTS.find(p => p.id === Number(id)); }
 function sizePriceAdd(size){ return Number((typeof ALQEES_SIZE_PRICE_ADD !== "undefined" && ALQEES_SIZE_PRICE_ADD[size]) || 0); }
 function variantPrice(product, size){ return product ? Number(product.price) + sizePriceAdd(size || "Unstitched") : 0; }
@@ -17,9 +19,11 @@ function variantOldPrice(product, size){ return product && product.oldPrice ? Nu
 /* Cart items: {id, size, qty}. Old carts without size are migrated. */
 function getCart(){
   const raw = readJSON("cart", []);
-  return (Array.isArray(raw) ? raw : []).map(item => ({
-    id: Number(item.id), size: item.size || "Unstitched", qty: Math.max(1, Number(item.qty) || 1)
-  })).filter(item => findProduct(item.id));
+  return (Array.isArray(raw) ? raw : []).map(item => {
+    const p = findProduct(item.id);
+    return {id: Number(item.id), size: item.size || "Unstitched",
+      qty: Math.min(Math.max(1, Number(item.qty) || 1), Math.max(1, maxCartQty(p)))};
+  }).filter(item => findProduct(item.id));
 }
 function saveCart(cart){ saveJSON("cart", cart); }
 function getWishlist(){ const w = readJSON("wishlist", []); return Array.isArray(w) ? w.map(Number) : []; }
@@ -37,12 +41,14 @@ function deliveryChargeFor(subtotal){
 }
 function addToCart(id, size, qty, button){
   const product = findProduct(id);
-  if (!product || !(product.stock > 0)) return getCart();
+  if (storeComingSoon() || !product || !(product.stock > 0)) return getCart();
   size = ALQEES_SIZES.includes(size) ? size : "Unstitched";
   qty = Math.max(1, Number(qty) || 1);
   const cart = getCart();
   const item = cart.find(x => x.id === Number(id) && x.size === size);
-  if (item) item.qty += qty; else cart.push({id: Number(id), size, qty});
+  const cap = maxCartQty(product);
+  if (item) item.qty = Math.min(cap, item.qty + qty);
+  else cart.push({id: Number(id), size, qty: Math.min(cap, qty)});
   saveCart(cart); updateCartCount(); renderCart();
   if (button){ const old = button.textContent; button.textContent = "Added ✓"; button.classList.add("added");
     setTimeout(() => { button.textContent = old; button.classList.remove("added"); }, 1400); }
@@ -109,13 +115,14 @@ function findOrder(orderId, phone){
 function productCard(p){
   const off = p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
   const soldOut = !(p.stock > 0);
+  const comingSoon = storeComingSoon();
   const wished = getWishlist().includes(p.id);
   return `<article class="product-card">
     <div class="product-media">
       <a href="${productUrl(p.id)}" aria-label="View ${escapeHtml(p.name)}">
         <img src="${imagePath(p.images[0])}" srcset="${imagePath(p.images[0])} 480w, ${imagePath(p.images[0].replace("-480.webp","-800.webp"))} 800w" sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 300px" alt="${escapeHtml(p.name)} sample product" loading="lazy" decoding="async" width="600" height="800">
       </a>
-      ${soldOut ? `<span class="sold-out-badge">Sold Out</span>` : (off ? `<span class="badge">-${off}%</span>` : "")}
+      ${comingSoon ? `<span class="sold-out-badge">Coming Soon</span>` : (soldOut ? `<span class="sold-out-badge">Sold Out</span>` : (off ? `<span class="badge">-${off}%</span>` : ""))}
       <span class="sample-badge">Sample</span>
       <button class="wishlist-btn ${wished ? "active" : ""}" data-wishlist="${p.id}" aria-label="Add ${escapeHtml(p.name)} to wishlist">${wished ? "♥" : "♡"}</button>
     </div>
@@ -123,7 +130,7 @@ function productCard(p){
       <h3><a href="${productUrl(p.id)}">${escapeHtml(p.name)}</a></h3>
       <div class="rating" aria-label="Sample rating ${p.rating} out of 5">★★★★★ ${Number(p.rating).toFixed(1)}</div>
       <div class="price-row"><span class="price">From ${money(p.price)}</span>${p.oldPrice > p.price ? `<span class="old-price">${money(p.oldPrice)}</span>` : ""}</div>
-      <button class="add-btn" data-add="${p.id}" ${soldOut ? "disabled" : ""}>${soldOut ? "Sold Out" : "Add to Cart"}</button>
+      <button class="add-btn" data-add="${p.id}" ${(comingSoon || soldOut) ? "disabled" : ""}>${comingSoon ? "Coming Soon" : (soldOut ? "Sold Out" : "Add to Cart")}</button>
     </div>
   </article>`;
 }
@@ -143,13 +150,14 @@ function renderCart(){
     const key = item.id + "|" + item.size;
     return `<div class="cart-item"><img src="${imagePath(p.images[0])}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">
       <div><h3>${escapeHtml(p.name)}</h3><div class="muted">Size: ${escapeHtml(item.size)}</div><strong>${money(variantPrice(p, item.size))}</strong>
-      <div class="qty"><button data-qty="${key}|-1" aria-label="Decrease quantity">−</button><span>${item.qty}</span><button data-qty="${key}|1" aria-label="Increase quantity">+</button></div></div>
+      <div class="qty"><button data-qty="${key}|-1" aria-label="Decrease quantity">−</button><span>${item.qty}</span><button data-qty="${key}|1" aria-label="Increase quantity" ${item.qty >= maxCartQty(p) ? "disabled title=\"Maximum available quantity\"" : ""}>+</button></div></div>
       <button class="remove-btn" data-remove="${key}">Remove</button></div>`;
   }).join("") : `<div class="empty"><h3>Your cart is empty</h3><p>Add a dress you love and it will appear here.</p></div>`;
   const subtotal = $("#cartSubtotal"); if (subtotal) subtotal.textContent = money(cartSubtotal(cart));
   const checkoutBtn = $("#cartCheckoutBtn");
-  if (checkoutBtn){ checkoutBtn.classList.toggle("disabled", !cart.length);
-    checkoutBtn.setAttribute("aria-disabled", String(!cart.length)); }
+  if (checkoutBtn){ const blocked = !cart.length || storeComingSoon();
+    checkoutBtn.classList.toggle("disabled", blocked);
+    checkoutBtn.setAttribute("aria-disabled", String(blocked)); }
 }
 function openPanel(id){
   closePanels(false);
@@ -177,6 +185,13 @@ function whatsappDisplay(){
 const WHATSAPP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2Z"/></svg>';
 function buildTopBar(){
   const bar = $(".announcement"); if (!bar) return;
+  if (storeComingSoon()){
+    const item = `<span class="announcement-item">Opening Soon \u2014 First Collection Coming Soon &nbsp;\u2022&nbsp;</span>`;
+    const track = `<div class="announcement-track" aria-hidden="true">${item.repeat(3)}</div>`;
+    bar.setAttribute("aria-label", "Opening Soon. First collection coming soon.");
+    bar.innerHTML = track + track;
+    return;
+  }
   const number = whatsappDisplay();
   const numberHtml = whatsappIsPlaceholder()
     ? `<span>${escapeHtml(number)}</span>`
@@ -237,6 +252,7 @@ async function sendOrderEmail(order, status){
 }
 function applyConfig(){
   $$("[data-config-text]").forEach(el => {
+    if (storeComingSoon() && el.dataset.configText === "whatsappNumber"){ el.closest("[data-config-row]")?.remove(); return; }
     const value = ALQEES_CONFIG[el.dataset.configText];
     if (value) el.textContent = value; else el.closest("[data-config-row]")?.remove();
   });
@@ -246,7 +262,7 @@ function applyConfig(){
   });
   buildTopBar();
   const wa = $("#whatsappFloat");
-  if (wa){ if (!whatsappIsPlaceholder()) wa.href = "https://wa.me/" + whatsappDigits();
+  if (wa){ if (!storeComingSoon() && !whatsappIsPlaceholder()) wa.href = "https://wa.me/" + whatsappDigits();
     else wa.remove(); }
 }
 function orderSummaryHtml(order){
@@ -284,7 +300,7 @@ function initAlqees(){
     const qty = e.target.closest("[data-qty]");
     if (qty){ const [id, size, delta] = qty.dataset.qty.split("|");
       let cart = getCart(); const item = cart.find(x => x.id === Number(id) && x.size === size);
-      if (item){ item.qty += Number(delta);
+      if (item){ item.qty = Math.min(maxCartQty(findProduct(item.id)), item.qty + Number(delta));
         if (item.qty < 1) cart = cart.filter(x => !(x.id === Number(id) && x.size === size));
         saveCart(cart); updateCartCount(); renderCart(); document.dispatchEvent(new CustomEvent("alqees:cart-changed")); } }
     const remove = e.target.closest("[data-remove]");
@@ -324,4 +340,4 @@ if (typeof document !== "undefined"){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAlqees);
   else initAlqees();
 }
-if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder};
+if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder, storeComingSoon, maxCartQty};

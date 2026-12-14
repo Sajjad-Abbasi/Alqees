@@ -74,6 +74,15 @@ Store settings such as delivery charge, delivery time, WhatsApp number
 and policies are also configured in `js/products.js`. Empty values are
 hidden or shown as "to be confirmed" until real values are set.
 
+## Coming Soon Guard / Launch Switch
+
+The store currently runs with `launchMode: "coming-soon"` in
+`js/products.js`: Add to Cart / Buy Now show "Coming Soon", checkout is
+closed, and the placeholder WhatsApp number is hidden. To open the
+store at real launch, change that one line to `launchMode: "live"`
+after real products, the real WhatsApp number, and delivery/exchange
+settings are in place. Then replace files, commit and push as usual.
+
 ## Firebase Note
 
 The Firebase web configuration in `firebase.js` is a public project

@@ -1,6 +1,7 @@
 document.addEventListener("DOMContentLoaded",()=>{
   const params=new URLSearchParams(location.search);
-  const startCategory=params.get("category")||"all";
+  const rawCategory=(params.get("category")||"all").toLowerCase();
+  const startCategory=["winter","summer"].includes(rawCategory)?rawCategory:"all";
   const startQuery=(params.get("q")||"").toLowerCase();
   const title=document.getElementById("shopTitle");
   const titles={all:"All Collections",winter:"Winter Collection",summer:"Summer Collection"};
