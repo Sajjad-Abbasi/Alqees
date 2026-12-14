@@ -51,17 +51,24 @@ document.addEventListener("DOMContentLoaded", () => {
       if (fb && fb.db){
         const data = Object.assign({}, order, {cloudSaved: true, createdAt: order.createdAt, serverCreatedAt: alqeesServerTimestamp()});
         delete data.trackingSaved;
-        await fb.db.collection("orders").doc(order.id).set(data);
+        const hash = await phoneHash(order.customer.phone);
+        const tracking = Object.assign(trackingPayload(order, hash),
+          {serverCreatedAt: alqeesServerTimestamp()});
+        /* Atomic batch: the full order and its public tracking copy are
+           saved together or not at all, so the two can never diverge. */
+        const batch = fb.db.batch();
+        batch.set(fb.db.collection("orders").doc(order.id), data);
+        batch.set(fb.db.collection("tracking").doc(order.id), tracking);
+        await batch.commit();
         order.cloudSaved = true;
-        try {
-          const hash = await phoneHash(order.customer.phone);
-          const tracking = Object.assign(trackingPayload(order, hash),
-            {serverCreatedAt: alqeesServerTimestamp()});
-          await fb.db.collection("tracking").doc(order.id).set(tracking);
-          order.trackingSaved = true;
-        } catch (error) { order.trackingSaved = false; }
+        order.trackingSaved = true;
       }
-    } catch (error) { order.cloudSaved = false; }
+    } catch (error) {
+      /* Batch failed (or Firebase unreachable): neither document was
+         saved online. Say so honestly via both flags. */
+      order.cloudSaved = false;
+      order.trackingSaved = false;
+    }
     const list = getOrders(); const saved = list.find(o => o.id === order.id);
     if (saved){ saved.cloudSaved = order.cloudSaved; saved.trackingSaved = order.trackingSaved; saveOrders(list); }
     if (order.cloudSaved && typeof sendOrderEmail === "function") await sendOrderEmail(order, "Pending");

@@ -3,29 +3,55 @@ ALQEES Firestore security rules
 Project: alqees-store (Firestore in Doha, Qatar - me-central1)
 
 HOW TO APPLY (owner only, together, before real orders)
-1. Open Firebase Console -> project alqees-store -> Firestore Database -> Rules.
-2. Replace ALL existing rules with everything between the two lines below.
-3. Click Publish.
-4. Immediately push the matching website package (security hardening) so the
-   live site and the rules change in the same sitting, then place a test
-   order and track it from another browser.
+1. Owner check is the exact owner email only. The email_verified
+   requirement is intentionally NOT included yet: the owner account's
+   verified status could not be confirmed in Firebase Console, and
+   requiring it could lock Admin out. Re-add it to isOwner() only
+   AFTER the owner verifies their email through the store's new
+   email verification flow and Admin access is re-tested.
+2. Open Firebase Console -> project alqees-store -> Firestore Database -> Rules.
+3. Replace ALL existing rules with everything between the two lines below.
+4. Click Publish.
+5. Immediately push the matching website package so the live site and
+   the rules change in the same sitting (checkout now writes order +
+   tracking in one atomic batch, Admin sorts by serverCreatedAt and
+   updates status + tracking in one batch, and the footer newsletter
+   writes to the new newsletter collection - all need these rules).
+6. Then place a test order and track it from another browser, change
+   its status in Admin, and submit one newsletter signup from the
+   footer; confirm all of them appear in Firestore. See the full
+   test list in docs/FIREBASE-SETUP.md.
 
 What these rules do
 - orders/{orderId}: full order with customer name/phone/address.
   Anyone may CREATE a valid new order (status must start as "Pending"),
-  but only the owner account can read, list, update or delete orders.
+  but only the verified owner account can read, list, update or delete.
+  Items are validated: 1-20 items, each of the first 8 items must be
+  exactly {id, code, name, size, qty, price} with size in
+  Unstitched/S/M/L, qty 1-10 and price Rs. 100-1,000,000 (blocks
+  Rs. 0 tampering). total must equal subtotal + delivery charge
+  (delivery null counts as 0), and for up to 8 items the subtotal
+  must cover the sum of price x qty. Rules cannot loop, so items
+  9-20 are not individually validated, and rules have no catalog, so
+  prices still cannot be proven against the real product list - the
+  owner verifies the total before confirming an order (COD).
 - tracking/{orderId}: public tracking copy with status, items and totals
   only, plus a SHA-256 hash of the phone number. No name, phone, city or
-  address is stored here. Anyone may create a valid tracking document and
-  read one by its exact order ID; only the owner can list/update/delete.
-- users/{userId}: a signed-in customer can access only their own profile.
+  address is stored here. Anyone may create a valid tracking document
+  (same item/total validation as orders) and read one by its exact
+  order ID; only the owner can list/update/delete. The owner may also
+  create tracking directly, so Admin can repair older orders.
+- users/{userId}: a signed-in customer can access only their own
+  profile, and only with the whitelisted fields name, email, phone,
+  city, createdAt (type/length checked).
+- newsletter/{entryId}: anyone may create one entry with exactly
+  {email, createdAt, serverCreatedAt} and a valid-looking email;
+  only the owner can read, update or delete the list.
 - messages/{messageId}: anyone may create a valid contact message;
   only the owner can read, update or delete messages.
 
-NOTE (Dec 2026 email update): customer map now includes 'email'
-(string, max 120 chars, empty allowed for guest checkout). Publish
-these updated rules BEFORE or together with the website package that
-adds the checkout email field, otherwise new orders will be rejected.
+NOTE (Dec 2026 email update): customer map includes 'email'
+(string, max 120 chars, empty allowed for guest checkout).
 Tracking documents still contain no email or personal details.
 
 ----- COPY FROM HERE -----
@@ -36,13 +62,67 @@ service cloud.firestore {
     function isOwner() {
       return request.auth != null
         && request.auth.token.email == "nwbsajjad@gmail.com";
+        // NOTE: email_verified check intentionally NOT included yet -
+        // the owner account's verified status could not be confirmed in
+        // Firebase Console, and requiring it could lock Admin out.
+        // Re-add `&& request.auth.token.email_verified == true` above
+        // only AFTER the owner verifies their email through the store's
+        // email verification flow and Admin access is re-tested.
     }
     function isValidOrderId(id) {
       return id is string
         && id.matches('^AQ-([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}|[0-9]{8}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$');
     }
+    function validEmail(email) {
+      return email is string
+        && email.size() >= 5 && email.size() <= 120
+        && email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$');
+    }
+    // One order/tracking item, exactly as js/alqees.js createOrder()
+    // builds it: {id, code, name, size, qty, price} and nothing else.
+    // Sample prices are Rs. 2,799-8,999 (+ Rs. 1,500 stitched), so the
+    // Rs. 100 floor blocks Rs. 0 / tampered-cheap items while leaving
+    // room for a future low-price product; qty is capped at 10 in cart.
+    function validItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'code', 'name', 'size', 'qty', 'price'])
+        && item.keys().hasOnly(['id', 'code', 'name', 'size', 'qty', 'price'])
+        && ((item.id is number && item.id >= 1 && item.id <= 100000)
+            || (item.id is string && item.id.size() >= 1 && item.id.size() <= 20))
+        && item.code is string
+        && item.code.size() >= 1 && item.code.size() <= 30
+        && item.name is string
+        && item.name.size() >= 1 && item.name.size() <= 120
+        && item.size in ['Unstitched', 'S', 'M', 'L']
+        && item.qty is int && item.qty >= 1 && item.qty <= 10
+        && item.price is number && item.price >= 100 && item.price <= 1000000;
+    }
+    // Firestore rules cannot loop over a list, so the first 8 items are
+    // fully validated one by one. Items 9-20 (size is capped at 20) are
+    // NOT individually validated - a known limit; see FIREBASE-SETUP.md.
+    // Real carts are expected to stay well under 8 distinct items.
     function validItems(items) {
-      return items is list && items.size() >= 1 && items.size() <= 20;
+      return items is list && items.size() >= 1 && items.size() <= 20
+        && validItem(items[0])
+        && (items.size() < 2 || validItem(items[1]))
+        && (items.size() < 3 || validItem(items[2]))
+        && (items.size() < 4 || validItem(items[3]))
+        && (items.size() < 5 || validItem(items[4]))
+        && (items.size() < 6 || validItem(items[5]))
+        && (items.size() < 7 || validItem(items[6]))
+        && (items.size() < 8 || validItem(items[7]));
+    }
+    // Sum of price*qty over the validated items (first 8). Only used
+    // when items.size() <= 8, where every item was validated above.
+    function validatedItemsSum(items) {
+      return items[0].price * items[0].qty
+        + (items.size() >= 2 ? items[1].price * items[1].qty : 0)
+        + (items.size() >= 3 ? items[2].price * items[2].qty : 0)
+        + (items.size() >= 4 ? items[3].price * items[3].qty : 0)
+        + (items.size() >= 5 ? items[4].price * items[4].qty : 0)
+        + (items.size() >= 6 ? items[5].price * items[5].qty : 0)
+        + (items.size() >= 7 ? items[6].price * items[6].qty : 0)
+        + (items.size() >= 8 ? items[7].price * items[7].qty : 0);
     }
     function validMoney(value) {
       return value is number && value >= 0 && value < 10000000;
@@ -53,6 +133,19 @@ service cloud.firestore {
                   && data.deliveryCharge >= 0
                   && data.deliveryCharge <= 100000))
         && data.deliveryNote is string && data.deliveryNote.size() <= 200;
+    }
+    // Totals must agree with each other and (for up to 8 items) cover
+    // the validated items. This cannot prove prices match the real
+    // catalog - rules have no catalog - so the owner still verifies
+    // the total against the product list before confirming an order.
+    function validTotals(data) {
+      return validMoney(data.subtotal)
+        && validMoney(data.total)
+        && data.total == data.subtotal
+             + (data.deliveryCharge == null ? 0 : data.deliveryCharge)
+        && (data.items.size() <= 8
+              ? data.subtotal >= validatedItemsSum(data.items)
+              : data.subtotal > 0);
     }
 
     match /orders/{orderId} {
@@ -75,9 +168,8 @@ service cloud.firestore {
         && request.resource.data.paymentMethod.size() <= 50
         && request.resource.data.cloudSaved is bool
         && validItems(request.resource.data.items)
-        && validMoney(request.resource.data.subtotal)
-        && validMoney(request.resource.data.total)
         && validDelivery(request.resource.data)
+        && validTotals(request.resource.data)
         && request.resource.data.customer is map
         && request.resource.data.customer.keys().hasAll(
              ['name', 'phone', 'city', 'address', 'note', 'email'])
@@ -103,6 +195,8 @@ service cloud.firestore {
     }
 
     match /tracking/{orderId} {
+      // Owner bypass: Admin creates/merges tracking for older orders
+      // whose status is no longer "Pending" (status sync batch).
       allow create: if isOwner()
         || (isValidOrderId(orderId)
         && request.resource.data.keys().hasAll([
@@ -125,16 +219,53 @@ service cloud.firestore {
         && request.resource.data.paymentMethod is string
         && request.resource.data.paymentMethod.size() <= 50
         && validItems(request.resource.data.items)
-        && validMoney(request.resource.data.subtotal)
-        && validMoney(request.resource.data.total)
-        && validDelivery(request.resource.data));
+        && validDelivery(request.resource.data)
+        && validTotals(request.resource.data));
       allow get: if true;
       allow list, update, delete: if isOwner();
     }
 
     match /users/{userId} {
-      allow read, write: if request.auth != null
+      // Own profile only, whitelisted fields exactly as js/Sign-up.js
+      // writes them. createdAt may be the current ISO string or a
+      // server timestamp if sign-up is upgraded later.
+      allow get: if request.auth != null
         && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll(
+             ['name', 'email', 'phone', 'city', 'createdAt'])
+        && request.resource.data.keys().hasOnly(
+             ['name', 'email', 'phone', 'city', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 100
+        && validEmail(request.resource.data.email)
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 20
+        && request.resource.data.city is string
+        && request.resource.data.city.size() <= 60
+        && ((request.resource.data.createdAt is string
+              && request.resource.data.createdAt.size() >= 10
+              && request.resource.data.createdAt.size() <= 40)
+            || request.resource.data.createdAt is timestamp);
+      allow delete: if request.auth != null
+        && request.auth.uid == userId;
+    }
+
+    match /newsletter/{entryId} {
+      // Footer newsletter signup: anyone may add one validated email,
+      // only the owner can read, change or delete the list.
+      allow create: if request.resource.data.keys().hasAll(
+             ['email', 'createdAt', 'serverCreatedAt'])
+        && request.resource.data.keys().hasOnly(
+             ['email', 'createdAt', 'serverCreatedAt'])
+        && validEmail(request.resource.data.email)
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt.size() >= 10
+        && request.resource.data.createdAt.size() <= 40
+        && request.resource.data.serverCreatedAt is timestamp;
+      allow get, list, update, delete: if isOwner();
     }
 
     match /messages/{messageId} {

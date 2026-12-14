@@ -21,13 +21,19 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const credential = await fb.auth.createUserWithEmailAndPassword(profile.email, password);
       const user = credential.user;
+      /* Ask the customer to verify their email. Verification is not
+         required to sign in or use the account. */
+      let verificationSent = false;
+      try { await user.sendEmailVerification(); verificationSent = true; } catch (error) {}
       try { await user.updateProfile({displayName: profile.name}); } catch (error) {}
       if (fb.db){
         try { await fb.db.collection("users").doc(user.uid).set(Object.assign({}, profile, {createdAt: new Date().toISOString()})); } catch (error) {}
       }
       saveJSON("alqeesProfile", profile);
-      box.innerHTML = `<div class="notice">Account created. Welcome to ALQEES, ${escapeHtml(profile.name)}. Opening your dashboard...</div>`;
-      setTimeout(() => location.href = "../dashboard/dashboard.html", 700);
+      box.innerHTML = verificationSent
+        ? `<div class="notice">Account created. Welcome to ALQEES, ${escapeHtml(profile.name)}. We have sent a verification email to ${escapeHtml(profile.email)}. Please open it and verify your email address. You can still sign in and use your account. Opening your dashboard...</div>`
+        : `<div class="notice">Account created. Welcome to ALQEES, ${escapeHtml(profile.name)}. We could not send a verification email just now, but you can still sign in and use your account. Opening your dashboard...</div>`;
+      setTimeout(() => location.href = "../dashboard/dashboard.html", 2600);
     } catch (error) {
       box.innerHTML = `<div class="notice">${escapeHtml(alqeesAuthError(error))}</div>`;
       if (button){ button.disabled = false; button.textContent = "Create Account"; }

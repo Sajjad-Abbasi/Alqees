@@ -288,6 +288,75 @@ function initAccountButton(){
     btn.setAttribute("aria-label", "Sign in or create account");
   }
 }
+/* --- Newsletter signup (footer form on every page) ---
+   The Firebase SDK is not loaded on most pages (to stay light), so it is
+   lazy-loaded here only when someone actually subscribes, the same way
+   the EmailJS SDK is lazy-loaded above. The email is written to the
+   Firestore "newsletter" collection; the thank-you message is shown
+   only after that write succeeds. */
+function isValidNewsletterEmail(email){
+  return typeof email === "string" && email.length >= 5 && email.length <= 120
+    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+/* Site-root-relative prefix for this page, derived from how alqees.js
+   itself was loaded ("" on Home, "../../" on pages/*, "/Alqees/" style
+   absolute base on the 404 page), falling back to body data-base. */
+function newsletterBasePath(){
+  if (typeof document !== "undefined"){
+    const script = document.querySelector('script[src$="js/alqees.js"]');
+    const src = script && script.getAttribute("src");
+    if (src) return src.slice(0, src.length - "js/alqees.js".length);
+    return basePath();
+  }
+  return "";
+}
+function loadScriptOnce(src){
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Could not load " + src));
+    document.head.appendChild(script);
+  });
+}
+let newsletterFirebasePromise = null;
+function loadNewsletterFirebase(){
+  if (typeof alqeesFirebase === "function" && typeof firebase !== "undefined" && firebase.firestore){
+    const fb = alqeesFirebase();
+    if (fb && fb.db) return Promise.resolve(fb);
+  }
+  if (!newsletterFirebasePromise){
+    newsletterFirebasePromise = (async () => {
+      const base = newsletterBasePath();
+      if (typeof firebase === "undefined")
+        await loadScriptOnce("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
+      if (!firebase.firestore)
+        await loadScriptOnce("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js");
+      if (typeof alqeesFirebase !== "function")
+        await loadScriptOnce(base + "firebase.js");
+      const fb = alqeesFirebase();
+      if (!fb || !fb.db) throw new Error("Firebase is not available.");
+      return fb;
+    })().catch(error => { newsletterFirebasePromise = null; throw error; });
+  }
+  return newsletterFirebasePromise;
+}
+async function saveNewsletterEmail(email){
+  const fb = await loadNewsletterFirebase();
+  /* Firestore queues writes while offline and may never settle the
+     promise; time out so the customer gets an honest message instead
+     of a spinner forever. A timed-out write may still land later, so
+     a retry can create a duplicate entry - harmless for a mailing list. */
+  await Promise.race([
+    fb.db.collection("newsletter").add({
+      email,
+      createdAt: new Date().toISOString(),
+      serverCreatedAt: alqeesServerTimestamp()
+    }),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Newsletter save timed out")), 12000))
+  ]);
+}
 function initAlqees(){
   applyConfig(); updateCartCount(); renderCart(); initAccountButton();
   document.addEventListener("click", e => {
@@ -328,16 +397,42 @@ function initAlqees(){
   addEventListener("scroll", () => { header?.classList.toggle("compact", scrollY > 90);
     topBtn?.classList.toggle("show", scrollY > 600); }, {passive: true});
   topBtn?.addEventListener("click", () => scrollTo({top: 0, behavior: "smooth"}));
-  $$(".newsletter").forEach(form => form.addEventListener("submit", e => {
+  $$(".newsletter").forEach(form => form.addEventListener("submit", async e => {
     e.preventDefault();
-    const email = form.querySelector("input[type=email]")?.value.trim();
-    const list = readJSON("alqeesNewsletter", []); if (email && !list.includes(email)) list.push(email);
-    saveJSON("alqeesNewsletter", list);
-    form.innerHTML = "<p>Thank you! You have joined the list.</p>";
+    const input = form.querySelector("input[type=email]");
+    const button = form.querySelector("button[type=submit]");
+    const email = (input?.value || "").trim().toLowerCase();
+    let status = form.querySelector(".newsletter-status");
+    if (!status){
+      status = document.createElement("p");
+      status.className = "newsletter-status";
+      status.setAttribute("role", "status");
+      form.appendChild(status);
+    }
+    if (!isValidNewsletterEmail(email)){
+      status.textContent = "Please add a valid email address.";
+      input?.focus();
+      return;
+    }
+    if (button){ button.disabled = true; button.textContent = "Joining..."; }
+    status.textContent = "";
+    try {
+      /* Real save to Firestore (SDK lazy-loaded on submit, see below).
+         Success is shown only after the write is confirmed. */
+      await saveNewsletterEmail(email);
+      const list = readJSON("alqeesNewsletter", []);
+      if (Array.isArray(list) && !list.includes(email)) list.push(email);
+      saveJSON("alqeesNewsletter", Array.isArray(list) ? list : [email]);
+      form.innerHTML = "<p>Thank you! You have joined the list.</p>";
+    } catch (error) {
+      console.warn("ALQEES newsletter signup could not be saved.", error);
+      status.textContent = "We could not save your email. Please check your internet connection and try again.";
+      if (button){ button.disabled = false; button.textContent = "Subscribe"; }
+    }
   }));
 }
 if (typeof document !== "undefined"){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAlqees);
   else initAlqees();
 }
-if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder, storeComingSoon, maxCartQty};
+if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder, storeComingSoon, maxCartQty, isValidNewsletterEmail};

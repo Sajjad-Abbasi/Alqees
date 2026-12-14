@@ -1,0 +1,38 @@
+# ALQEES response headers for Cloudflare Pages (alqees.pages.dev).
+# GitHub Pages ignores this file, so the GitHub Pages copy simply
+# serves without these headers; nothing here is required to run.
+#
+# CSP is Report-Only on purpose: it reports violations in the browser
+# console without blocking anything, so Firebase, EmailJS and fonts
+# cannot break. Review the reports, then rename the header to
+# Content-Security-Policy only when the console stays clean.
+# 'unsafe-inline' is needed for now: 404.html and the redirect stubs
+# use inline scripts, and pages use inline style attributes.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy-Report-Only: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.emailjs.com wss://*.firebaseio.com; frame-src 'self' https://alqees-store.firebaseapp.com; manifest-src 'self'; worker-src 'self' blob:
+
+# Images: cached for a year. If an image ever changes, give the new
+# file a new name instead of replacing it in place.
+/assests/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/favicon.ico
+  Cache-Control: public, max-age=604800
+
+# CSS/JS: much shorter, because these files change in place.
+# JS is shortest: js/products.js holds prices, stock, the WhatsApp
+# number and the coming-soon switch, so a change must reach
+# customers quickly.
+/css/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/js/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/firebase.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

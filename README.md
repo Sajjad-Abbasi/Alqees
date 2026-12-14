@@ -98,3 +98,15 @@ This project started from an open-source fashion store template
 collections, product data, checkout, order tracking, admin and security
 rules. Credit to the original template author for the starting point.
 ALQEES branding, content and business logic are original to this store.
+
+## Tests
+
+Run the zero-dependency checks before pushing:
+
+```
+node tests/run-tests.js
+```
+
+Covers size pricing, cart totals/quantity cap, coming-soon guard, order IDs,
+phone hash, tracking privacy, internal links, Firestore rules file sanity,
+sitemap and canonical tags.

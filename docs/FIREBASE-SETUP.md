@@ -16,15 +16,19 @@ The owner's own Firebase project is created and connected:
 
 The Firebase SDK loads only on Checkout, Track Order, Contact, Sign In,
 Sign Up, Dashboard and Admin pages, so Home/Shop/Product stay light.
+The one exception is the footer newsletter form (present on every
+page): its SDK is lazy-loaded only when a visitor actually subscribes,
+so normal page views still load no Firebase code.
 
 - Order IDs are `AQ-XXXXXX` (6 random characters from an unambiguous
   set, ~887 million combinations), short so customers can write them
   easily. Rules also accept the older long format during transition.
 - Checkout writes the full order (with customer details) to
-  `orders/{orderId}`, a public tracking copy (status, items, totals and a
+  `orders/{orderId}` and a public tracking copy (status, items, totals and a
   SHA-256 hash of the phone number only - no name, phone, city or address)
-  to `tracking/{orderId}`, and also keeps a local copy. If an online write
-  fails, the customer is told honestly on the success page.
+  to `tracking/{orderId}` in ONE atomic Firestore batch, and also keeps a
+  local copy. Either both documents are saved online or neither is; if the
+  batch fails, the customer is told honestly on the success page.
 - Track Order reads `tracking/{orderId}` only and verifies the entered
   phone number against its hash, then falls back to orders saved on the
   device. Full orders are never readable by the public.
@@ -32,32 +36,78 @@ Sign Up, Dashboard and Admin pages, so Home/Shop/Product stay light.
 - Sign Up / Sign In use Firebase Email/Password accounts. Profile details
   (name, phone, city) are saved in `users/{uid}`. Passwords are never
   stored by the website.
-- Admin shows online orders only to the owner account, with status updates
-  (Pending, Confirmed, Shipped, Delivered, Cancelled) saved to both the
-  `orders` and `tracking` documents in Firestore.
+- Admin shows online orders only to the owner account, newest first by
+  the server timestamp (`serverCreatedAt`, with a client-side sort
+  fallback for older orders). Status updates (Pending, Confirmed,
+  Shipped, Delivered, Cancelled) are saved to both the `orders` and
+  `tracking` documents in one atomic batch (merge-set, so tracking is
+  created for older orders that do not have one yet).
   Orders saved in the current browser are shown separately and are visible
   to anyone using that browser.
+- The footer newsletter form writes `{email, createdAt, serverCreatedAt}`
+  to the `newsletter` collection and shows "Thank you" only after that
+  write succeeds; on failure it says so and keeps the form for a retry.
+  A copy is also kept in the visitor's browser (`alqeesNewsletter`).
+  Only the owner can read the list in Firestore.
 
 ## Firestore rules (security hardening)
 
 The exact rules to publish are in `docs/FIREBASE-RULES.txt`, with apply
 steps. Summary:
 
+- Owner check (`isOwner()`): the exact owner email only. The
+  `email_verified == true` requirement is intentionally NOT included
+  yet: the owner account's verified status could not be confirmed in
+  Firebase Console, and requiring it could lock Admin out. Re-add it
+  to `isOwner()` only AFTER the owner verifies their email through
+  the store's new email verification flow and Admin access is
+  re-tested.
 - `orders/{orderId}`: anyone may create a valid new order (required fields,
   status must start as "Pending", sensible size limits); only the owner
   account can get, list, update or delete full orders. Customer name,
-  phone and address are never publicly readable.
+  phone and address are never publicly readable. Item validation: 1-20
+  items, and each of the first 8 items must be exactly
+  `{id, code, name, size, qty, price}` with size in Unstitched/S/M/L,
+  qty an integer 1-10, price Rs. 100-1,000,000 (sample prices are
+  Rs. 2,799-8,999 plus Rs. 1,500 stitched, so the Rs. 100 floor blocks
+  Rs. 0 / tampered-cheap items). Totals arithmetic: `total` must equal
+  `subtotal + deliveryCharge` (null delivery counts as 0), and for up
+  to 8 items `subtotal` must be at least the sum of `price x qty`.
 - `tracking/{orderId}`: anyone may create a valid tracking document (no
-  customer field allowed, phone stored only as a SHA-256 hash) and read one
-  by its exact order ID; only the owner can list, update or delete.
-- `users/{userId}`: a signed-in customer can access only their own profile.
+  customer field allowed, phone stored only as a SHA-256 hash, same item
+  and totals validation as orders) and read one by its exact order ID;
+  only the owner can list, update or delete. The owner may also create
+  tracking directly so Admin can repair older orders.
+- `users/{userId}`: a signed-in customer can access only their own
+  profile, whitelisted to `name, email, phone, city, createdAt` with
+  type/length checks (`createdAt` may be an ISO string or a timestamp).
+- `newsletter/{entryId}`: anyone may create one entry with exactly
+  `{email, createdAt, serverCreatedAt}` and a valid-looking email;
+  only the owner can read, update or delete the list.
 - `messages/{messageId}`: anyone may create a valid contact message
   (length limits against spam); only the owner can read/update/delete.
 
-Apply order: publish the new rules in the Firebase console and push the
-matching website package in the same sitting, then run the test below.
-Until both are done, tracking for new orders may show the honest
-"could not be set up yet" notice.
+Known rules limitations (accepted for now, COD + owner confirmation
+call is the backstop):
+
+- Firestore rules cannot loop over a list, so only the first 8 items
+  are individually validated. An order with 9-20 items still passes
+  the size cap, the totals arithmetic and `subtotal > 0`, but items
+  9-20 are not shape/range checked. Real carts are expected to stay
+  well under 8 distinct items; check any large order by hand.
+- Rules have no product catalog, so a price inside Rs. 100-1,000,000
+  cannot be proven correct, and `subtotal` may be higher than the
+  items sum. The owner verifies items and total against the product
+  list before confirming/dispatching every COD order.
+- Public create (orders, tracking, messages, newsletter) still has no
+  rate limit. App Check is the planned fix - see below.
+
+Apply order: (1) verify the owner email, (2) publish the new rules in
+the Firebase console, (3) push the matching website package in the
+same sitting, then (4) run the test below, including one test order
+after publishing. Until both rules and site are updated, new orders
+or newsletter signups may be rejected and the site will say so
+honestly instead of pretending they saved.
 
 ```text
 rules_version = '2';
@@ -67,13 +117,67 @@ service cloud.firestore {
     function isOwner() {
       return request.auth != null
         && request.auth.token.email == "nwbsajjad@gmail.com";
+        // NOTE: email_verified check intentionally NOT included yet -
+        // the owner account's verified status could not be confirmed in
+        // Firebase Console, and requiring it could lock Admin out.
+        // Re-add `&& request.auth.token.email_verified == true` above
+        // only AFTER the owner verifies their email through the store's
+        // email verification flow and Admin access is re-tested.
     }
     function isValidOrderId(id) {
       return id is string
         && id.matches('^AQ-([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}|[0-9]{8}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$');
     }
+    function validEmail(email) {
+      return email is string
+        && email.size() >= 5 && email.size() <= 120
+        && email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$');
+    }
+    // One order/tracking item, exactly as js/alqees.js createOrder()
+    // builds it: {id, code, name, size, qty, price} and nothing else.
+    // Sample prices are Rs. 2,799-8,999 (+ Rs. 1,500 stitched), so the
+    // Rs. 100 floor blocks Rs. 0 / tampered-cheap items while leaving
+    // room for a future low-price product; qty is capped at 10 in cart.
+    function validItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'code', 'name', 'size', 'qty', 'price'])
+        && item.keys().hasOnly(['id', 'code', 'name', 'size', 'qty', 'price'])
+        && ((item.id is number && item.id >= 1 && item.id <= 100000)
+            || (item.id is string && item.id.size() >= 1 && item.id.size() <= 20))
+        && item.code is string
+        && item.code.size() >= 1 && item.code.size() <= 30
+        && item.name is string
+        && item.name.size() >= 1 && item.name.size() <= 120
+        && item.size in ['Unstitched', 'S', 'M', 'L']
+        && item.qty is int && item.qty >= 1 && item.qty <= 10
+        && item.price is number && item.price >= 100 && item.price <= 1000000;
+    }
+    // Firestore rules cannot loop over a list, so the first 8 items are
+    // fully validated one by one. Items 9-20 (size is capped at 20) are
+    // NOT individually validated - a known limit; see FIREBASE-SETUP.md.
+    // Real carts are expected to stay well under 8 distinct items.
     function validItems(items) {
-      return items is list && items.size() >= 1 && items.size() <= 20;
+      return items is list && items.size() >= 1 && items.size() <= 20
+        && validItem(items[0])
+        && (items.size() < 2 || validItem(items[1]))
+        && (items.size() < 3 || validItem(items[2]))
+        && (items.size() < 4 || validItem(items[3]))
+        && (items.size() < 5 || validItem(items[4]))
+        && (items.size() < 6 || validItem(items[5]))
+        && (items.size() < 7 || validItem(items[6]))
+        && (items.size() < 8 || validItem(items[7]));
+    }
+    // Sum of price*qty over the validated items (first 8). Only used
+    // when items.size() <= 8, where every item was validated above.
+    function validatedItemsSum(items) {
+      return items[0].price * items[0].qty
+        + (items.size() >= 2 ? items[1].price * items[1].qty : 0)
+        + (items.size() >= 3 ? items[2].price * items[2].qty : 0)
+        + (items.size() >= 4 ? items[3].price * items[3].qty : 0)
+        + (items.size() >= 5 ? items[4].price * items[4].qty : 0)
+        + (items.size() >= 6 ? items[5].price * items[5].qty : 0)
+        + (items.size() >= 7 ? items[6].price * items[6].qty : 0)
+        + (items.size() >= 8 ? items[7].price * items[7].qty : 0);
     }
     function validMoney(value) {
       return value is number && value >= 0 && value < 10000000;
@@ -84,6 +188,19 @@ service cloud.firestore {
                   && data.deliveryCharge >= 0
                   && data.deliveryCharge <= 100000))
         && data.deliveryNote is string && data.deliveryNote.size() <= 200;
+    }
+    // Totals must agree with each other and (for up to 8 items) cover
+    // the validated items. This cannot prove prices match the real
+    // catalog - rules have no catalog - so the owner still verifies
+    // the total against the product list before confirming an order.
+    function validTotals(data) {
+      return validMoney(data.subtotal)
+        && validMoney(data.total)
+        && data.total == data.subtotal
+             + (data.deliveryCharge == null ? 0 : data.deliveryCharge)
+        && (data.items.size() <= 8
+              ? data.subtotal >= validatedItemsSum(data.items)
+              : data.subtotal > 0);
     }
 
     match /orders/{orderId} {
@@ -106,9 +223,8 @@ service cloud.firestore {
         && request.resource.data.paymentMethod.size() <= 50
         && request.resource.data.cloudSaved is bool
         && validItems(request.resource.data.items)
-        && validMoney(request.resource.data.subtotal)
-        && validMoney(request.resource.data.total)
         && validDelivery(request.resource.data)
+        && validTotals(request.resource.data)
         && request.resource.data.customer is map
         && request.resource.data.customer.keys().hasAll(
              ['name', 'phone', 'city', 'address', 'note', 'email'])
@@ -134,6 +250,8 @@ service cloud.firestore {
     }
 
     match /tracking/{orderId} {
+      // Owner bypass: Admin creates/merges tracking for older orders
+      // whose status is no longer "Pending" (status sync batch).
       allow create: if isOwner()
         || (isValidOrderId(orderId)
         && request.resource.data.keys().hasAll([
@@ -156,16 +274,53 @@ service cloud.firestore {
         && request.resource.data.paymentMethod is string
         && request.resource.data.paymentMethod.size() <= 50
         && validItems(request.resource.data.items)
-        && validMoney(request.resource.data.subtotal)
-        && validMoney(request.resource.data.total)
-        && validDelivery(request.resource.data));
+        && validDelivery(request.resource.data)
+        && validTotals(request.resource.data));
       allow get: if true;
       allow list, update, delete: if isOwner();
     }
 
     match /users/{userId} {
-      allow read, write: if request.auth != null
+      // Own profile only, whitelisted fields exactly as js/Sign-up.js
+      // writes them. createdAt may be the current ISO string or a
+      // server timestamp if sign-up is upgraded later.
+      allow get: if request.auth != null
         && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll(
+             ['name', 'email', 'phone', 'city', 'createdAt'])
+        && request.resource.data.keys().hasOnly(
+             ['name', 'email', 'phone', 'city', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 100
+        && validEmail(request.resource.data.email)
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 20
+        && request.resource.data.city is string
+        && request.resource.data.city.size() <= 60
+        && ((request.resource.data.createdAt is string
+              && request.resource.data.createdAt.size() >= 10
+              && request.resource.data.createdAt.size() <= 40)
+            || request.resource.data.createdAt is timestamp);
+      allow delete: if request.auth != null
+        && request.auth.uid == userId;
+    }
+
+    match /newsletter/{entryId} {
+      // Footer newsletter signup: anyone may add one validated email,
+      // only the owner can read, change or delete the list.
+      allow create: if request.resource.data.keys().hasAll(
+             ['email', 'createdAt', 'serverCreatedAt'])
+        && request.resource.data.keys().hasOnly(
+             ['email', 'createdAt', 'serverCreatedAt'])
+        && validEmail(request.resource.data.email)
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt.size() >= 10
+        && request.resource.data.createdAt.size() <= 40
+        && request.resource.data.serverCreatedAt is timestamp;
+      allow get, list, update, delete: if isOwner();
     }
 
     match /messages/{messageId} {
@@ -197,16 +352,44 @@ service cloud.firestore {
 
 ## Before real orders
 
-1. Publish the rules from `docs/FIREBASE-RULES.txt` and push the matching
+1. Owner check is the exact owner email only for now (no
+   `email_verified` requirement yet - see the note under
+   "Firestore rules" above; re-add it after the owner verifies their
+   email through the store's verification flow and Admin is re-tested).
+2. Publish the rules from `docs/FIREBASE-RULES.txt` and push the matching
    website package in the same sitting.
-2. Place one test order and confirm it appears in Firestore `orders` and
-   `tracking`, and that `tracking` contains no name, phone or address.
-3. Track it from a different browser/device with order ID + phone; a wrong
+3. Place one test order AFTER publishing and confirm it appears in
+   Firestore `orders` and `tracking` (both, from the atomic batch), and
+   that `tracking` contains no name, phone or address. Also test one
+   multi-item order (2-3 items, mixed sizes) so item validation passes
+   on a realistic cart.
+4. Track it from a different browser/device with order ID + phone; a wrong
    phone number must show "No order was found".
-4. Create a test customer account and confirm it cannot see Admin orders.
-5. Sign in to Admin with the owner account, change the test order status,
-   and confirm Track Order shows the new status.
-6. Delete the test order (both `orders` and `tracking`), test message and
-   test account data.
-6. Keep the free Spark plan. Do not add billing unless a real need appears
+5. Create a test customer account and confirm it cannot see Admin orders,
+   and that its `users/{uid}` profile saved with only the whitelisted
+   fields.
+6. Sign in to Admin with the verified owner account, confirm orders are
+   newest-first, change the test order status, and confirm Track Order
+   shows the new status (order + tracking updated in one batch).
+7. Submit the footer newsletter form once from the Home page (no Firebase
+   pre-loaded there) and confirm the entry appears in Firestore
+   `newsletter`; the thank-you message must appear only after saving.
+8. Delete the test order (both `orders` and `tracking`), test message,
+   test newsletter entry and test account data.
+9. Keep the free Spark plan. Do not add billing unless a real need appears
    and the owner agrees first.
+
+## App Check (pending console step, not yet done)
+
+Public create endpoints (orders, tracking, messages, newsletter) have
+no rate limit, so scripted fake COD orders could burn the free quota.
+Planned fix, owner console work, in this order:
+
+1. Firebase Console -> App Check -> register the web app with
+   reCAPTCHA v3 (free) and add the App Check SDK init to the site.
+2. Leave Firestore enforcement in **monitor mode first** (do not
+   enforce immediately) and watch the App Check metrics for a few
+   days of normal use, including a guest test order, a contact
+   message and a newsletter signup.
+3. Only enforce once legitimate traffic shows as verified; enforcing
+   too early can silently block real guest checkout.
