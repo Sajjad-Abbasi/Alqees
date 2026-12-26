@@ -1,5 +1,17 @@
 # ALQEES Customer Confirmation Email Setup (EmailJS, Free)
 
+**Status: LIVE since 2026-12-26.** EmailJS is connected to the
+business Gmail **alqees.store@gmail.com** (separate business account,
+created by the owner for the store). Config in `js/products.js`:
+service `service_zua35f5`, template `template_ag01adp`, public key set
+(public key only — the private key is never in the website or chat).
+Template variables verified against `orderEmailParams()` in
+`js/alqees.js`: `to_email`, `customer_name`, `order_id`,
+`items_summary`, `order_total`, `order_status` — exact match.
+**Test email is pending at the launch test order**: the Coming Soon
+guard is on and the catalog is empty, so no order (and no order email)
+can happen yet. Steps below are kept for reference/re-setup.
+
 When a customer places an order and gives an email address at checkout,
 ALQEES can automatically send a confirmation email to the customer's
 inbox. This is an "order placed" confirmation email only.

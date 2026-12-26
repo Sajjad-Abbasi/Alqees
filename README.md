@@ -23,6 +23,8 @@ Payment is Cash on Delivery.
 - Short order IDs (for example `AQ-K7M3PX`) that are easy for customers
   to write and track
 - Order tracking by order ID and phone number
+- Order confirmation email via EmailJS (live, sent from the business
+  email alqees.store@gmail.com; test email pending at launch test order)
 - Customer accounts, dashboard and contact page
 - Owner-only admin page for online orders and order status updates
 - About, FAQ, Size Guide, Privacy, Shipping and Exchange policy pages

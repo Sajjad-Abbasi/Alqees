@@ -26,13 +26,14 @@ also be removed or replaced; never publish invented reviews.
 ## Business details (fill in `ALQEES_CONFIG` in `js/products.js`)
 
 - [ ] Public WhatsApp number (it will be visible to everyone)
-- [ ] Business email
+- [x] Business email: alqees.store@gmail.com (set in config, shown in footer/contact)
+- [x] Order confirmation email (EmailJS live 2026-12-26 via business Gmail; test email pending at launch test order)
 - [ ] Instagram, Facebook and TikTok links
 - [ ] Delivery charge
 - [ ] Free delivery threshold, if any
 - [ ] Delivery time in Pakistan
-- [ ] Exchange policy
-- [ ] Return policy
+- [x] Exchange policy (decided 2026-12-26: no returns/refunds, damaged-only exchange within 7 days, same dress)
+- [x] Return policy (none — covered by exchange policy above)
 
 Until these are filled in, the website hides them or shows
 "to be confirmed" instead of inventing details.

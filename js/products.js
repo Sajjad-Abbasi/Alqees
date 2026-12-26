@@ -33,10 +33,13 @@ const ALQEES_CONFIG = {
   // Placeholder number shown in the top bar for now.
   // Replace with real WhatsApp number before launch (format: 923001234567).
   whatsappNumber: "0300 0000000",
-  // Customer confirmation email (EmailJS free tier). Leave empty to
-  // disable. See docs/EMAIL-SETUP.md for how to fill these three values.
-  emailjs: { publicKey: "", serviceId: "", templateId: "" },
-  businessEmail: "",
+  // Customer confirmation email (EmailJS free tier), live since
+  // 2026-12-26 via the business Gmail alqees.store@gmail.com.
+  // Public key only here - never put the EmailJS private key in code.
+  // See docs/EMAIL-SETUP.md. Test email pending at launch test order
+  // (guard on + empty catalog, so no order email can send yet).
+  emailjs: { publicKey: "bBul1IHZFxr3pGNmu", serviceId: "service_zua35f5", templateId: "template_ag01adp" },
+  businessEmail: "alqees.store@gmail.com",
   instagramUrl: "",
   facebookUrl: "",
   tiktokUrl: "",
