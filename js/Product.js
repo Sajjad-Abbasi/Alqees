@@ -81,7 +81,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#shippingText").textContent = delivery.length ? delivery.join(" ")
     : "Delivery charge and delivery time will be confirmed before launch. Cash on Delivery will be available at checkout.";
   $("#returnsText").textContent = [ALQEES_CONFIG.exchangePolicy, ALQEES_CONFIG.returnPolicy].filter(Boolean).join(" ")
-    || "The final exchange and return policy will be added before launch. Please do not place a real order until the policy is published here.";
+    || "No returns and no refunds. Exchange is available only if your item arrives damaged or defective, within 7 days of delivery, for the same dress.";
 
   const main = $("#galleryMain"), thumbs = $("#galleryThumbs");
   function showImage(index){

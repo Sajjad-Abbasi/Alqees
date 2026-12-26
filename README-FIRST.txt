@@ -66,7 +66,7 @@ TEST CHECKLIST
 
 LATER, TOGETHER (not needed to test now)
 - Real products and photos, one at a time (docs/CONTENT-CHECKLIST.md)
-- Public WhatsApp number, delivery charge/time, exchange/return policy
+- Public WhatsApp number, delivery charge/time (exchange policy is set: no returns/refunds, damaged-only exchange within 7 days, same dress)
 - Real products/settings are still to be added later (see above)
 - Domain alqees.pk decision and payment, only after the free site works
 - Applying these files and pushing to GitHub

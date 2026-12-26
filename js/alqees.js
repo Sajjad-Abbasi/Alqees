@@ -5,7 +5,7 @@ const $$ = (s, root) => [...(root || document).querySelectorAll(s)];
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function readJSON(key, fallback){ try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; } }
 function saveJSON(key, value){ localStorage.setItem(key, JSON.stringify(value)); }
-function basePath(){ return document.body.dataset.base || ""; }
+function basePath(){ return (typeof document !== "undefined" && document.body && document.body.dataset.base) || ""; }
 function imagePath(file){ return basePath() + "assests/images/" + file; }
 function productUrl(id){ return (document.body.dataset.productUrl || "pages/Product/Product.html") + "?id=" + id; }
 function checkoutUrl(){ return document.body.dataset.checkoutUrl || "pages/Checkout/Checkout.html"; }
@@ -177,6 +177,7 @@ function productCard(p){
 function catalogEmptyState(){
   const emptyCatalog = !(typeof ALQEES_PRODUCTS !== "undefined" && ALQEES_PRODUCTS.length);
   return `<div class="empty empty-catalog">
+    ${emptyCatalog ? `<img class="empty-catalog-img" src="${imagePath("eastern-hero-480.webp")}" srcset="${imagePath("eastern-hero-480.webp")} 480w, ${imagePath("eastern-hero-800.webp")} 800w" sizes="(max-width: 640px) 80vw, 420px" alt="Woman in a black embroidered eastern suit with a pink dupatta" loading="lazy" decoding="async" width="480" height="720">` : ""}
     <div class="eyebrow">ALQEES</div>
     <h3>${emptyCatalog ? "First Collection Coming Soon" : "No Products Found"}</h3>
     <p>${emptyCatalog

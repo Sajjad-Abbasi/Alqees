@@ -44,8 +44,8 @@ const ALQEES_CONFIG = {
   deliveryCharge: null,        // Example: 250
   freeDeliveryThreshold: null, // Example: 5000
   deliveryTime: "",            // Example: "3-5 working days"
-  exchangePolicy: "",          // Add the final policy text here.
-  returnPolicy: ""             // Add the final policy text here.
+  exchangePolicy: "No returns and no refunds. Exchange is available only if your item arrives damaged or defective, within 7 days of delivery, for the same dress. Please contact us within 7 days with your order ID and clear photos of the damage. The item must be unused, with its tags and original packaging. Exchange is not available for size, colour or change of mind. Please check the Size Guide before ordering.",
+  returnPolicy: ""             // No returns/refunds: covered in exchangePolicy above.
 };
 
 const ALQEES_SIZES = ["Unstitched", "S", "M", "L"];

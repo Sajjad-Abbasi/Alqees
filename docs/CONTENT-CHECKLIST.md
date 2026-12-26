@@ -42,6 +42,6 @@ Until these are filled in, the website hides them or shows
 - [ ] Add real products and real photos (catalog is currently empty)
 - [x] Create the owner's own Firebase project (see `FIREBASE-SETUP.md`)
 - [ ] Place one full test order on a phone and check tracking
-- [ ] Confirm delivery charge, delivery time and exchange/return policy text
+- [ ] Confirm delivery charge and delivery time (exchange policy decided 2026-12-26: no returns/refunds, damaged-only exchange within 7 days, same dress)
 - [ ] Decide about the `alqees.pk` domain only after the free site works;
       re-check availability and price on PKNIC before any payment

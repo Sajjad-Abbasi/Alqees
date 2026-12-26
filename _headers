@@ -28,11 +28,25 @@
 # JS is shortest: js/products.js holds prices, stock, the WhatsApp
 # number and the coming-soon switch, so a change must reach
 # customers quickly.
+# HTML must revalidate immediately so a new deploy (and its new
+# ?v= asset versions) reaches returning visitors at once.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/pages/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+# CSS/JS links carry a ?v= version query (bump it on every release
+# that changes them), so a short cache is safe and a version bump
+# is picked up immediately with the fresh HTML.
 /css/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
 /js/*
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
 
 /firebase.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
