@@ -1,4 +1,4 @@
-/* ALQEES shared store logic. Data lives in js/products.js (sample products). */
+/* ALQEES shared store logic. Data lives in js/products.js (catalog empty until real products are added). */
 const money = n => "Rs. " + Number(n || 0).toLocaleString("en-PK");
 const $ = (s, root) => (root || document).querySelector(s);
 const $$ = (s, root) => [...(root || document).querySelectorAll(s)];
@@ -159,23 +159,34 @@ function productCard(p){
   return `<article class="product-card">
     <div class="product-media">
       <a href="${productUrl(p.id)}" aria-label="View ${escapeHtml(p.name)}">
-        <img src="${imagePath(p.images[0])}" srcset="${imagePath(p.images[0])} 480w, ${imagePath(p.images[0].replace("-480.webp","-800.webp"))} 800w" sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 300px" alt="${escapeHtml(p.name)} sample product" loading="lazy" decoding="async" width="600" height="800">
+        <img src="${imagePath(p.images[0])}" srcset="${imagePath(p.images[0])} 480w, ${imagePath(p.images[0].replace("-480.webp","-800.webp"))} 800w" sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 300px" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" width="600" height="800">
       </a>
       ${comingSoon ? `<span class="sold-out-badge">Coming Soon</span>` : (soldOut ? `<span class="sold-out-badge">Sold Out</span>` : (off ? `<span class="badge">-${off}%</span>` : ""))}
-      <span class="sample-badge">Sample</span>
       <button class="wishlist-btn ${wished ? "active" : ""}" data-wishlist="${p.id}" aria-label="Add ${escapeHtml(p.name)} to wishlist">${wished ? "♥" : "♡"}</button>
     </div>
     <div class="product-info">
       <h3><a href="${productUrl(p.id)}">${escapeHtml(p.name)}</a></h3>
-      <div class="rating" aria-label="Sample rating ${p.rating} out of 5">★★★★★ ${Number(p.rating).toFixed(1)}</div>
+      ${p.rating ? `<div class="rating" aria-label="Rated ${p.rating} out of 5">★★★★★ ${Number(p.rating).toFixed(1)}</div>` : ""}
       <div class="price-row"><span class="price">From ${money(p.price)}</span>${p.oldPrice > p.price ? `<span class="old-price">${money(p.oldPrice)}</span>` : ""}</div>
       <button class="add-btn" data-add="${p.id}" ${(comingSoon || soldOut) ? "disabled" : ""}>${comingSoon ? "Coming Soon" : (soldOut ? "Sold Out" : "Add to Cart")}</button>
     </div>
   </article>`;
 }
+/* Elegant empty state shown while the catalog has no real products
+   yet, and whenever a filter/search matches nothing. */
+function catalogEmptyState(){
+  const emptyCatalog = !(typeof ALQEES_PRODUCTS !== "undefined" && ALQEES_PRODUCTS.length);
+  return `<div class="empty empty-catalog">
+    <div class="eyebrow">ALQEES</div>
+    <h3>${emptyCatalog ? "First Collection Coming Soon" : "No Products Found"}</h3>
+    <p>${emptyCatalog
+      ? "Our first collection is being prepared with care. Please check back soon."
+      : "Please change the filters and try again."}</p>
+  </div>`;
+}
 function renderProducts(el, products){
   if (el) el.innerHTML = products.length ? products.map(productCard).join("")
-    : `<div class="empty">No products found. Please change the filters and try again.</div>`;
+    : catalogEmptyState();
 }
 function updateCartCount(){
   const count = getCart().reduce((sum, item) => sum + item.qty, 0);
@@ -492,8 +503,8 @@ function initAlqees(){
     const draw = q => {
       const list = ALQEES_PRODUCTS.filter(p => (p.name + " " + p.code + " " + p.category).toLowerCase().includes(q.toLowerCase())).slice(0, 6);
       results.innerHTML = list.length ? list.map(p =>
-        `<a class="search-result" href="${productUrl(p.id)}"><img src="${imagePath(p.images[0])}" alt="" loading="lazy" decoding="async"><span><strong>${escapeHtml(p.name)}</strong><br><small>${escapeHtml(p.category)} · Sample</small></span><strong>${money(p.price)}</strong></a>`).join("")
-        : `<div class="empty">No products found.</div>`;
+        `<a class="search-result" href="${productUrl(p.id)}"><img src="${imagePath(p.images[0])}" alt="" loading="lazy" decoding="async"><span><strong>${escapeHtml(p.name)}</strong><br><small>${escapeHtml(p.category)}</small></span><strong>${money(p.price)}</strong></a>`).join("")
+        : (ALQEES_PRODUCTS.length ? `<div class="empty">No products found.</div>` : `<div class="empty">First Collection Coming Soon. Please check back soon.</div>`);
     };
     draw(""); searchInput.addEventListener("input", () => draw(searchInput.value.trim()));
   }
@@ -539,4 +550,4 @@ if (typeof document !== "undefined"){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAlqees);
   else initAlqees();
 }
-if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, phoneMatchesHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder, storeComingSoon, maxCartQty, sizeStock, productTotalStock, stockDecrements, applyStockDecrement, outboxMatches, isValidNewsletterEmail};
+if (typeof module !== "undefined" && module.exports) module.exports = {money, getCart, addToCart, createOrder, findOrder, cartSubtotal, deliveryChargeFor, normalizePhone, variantPrice, variantOldPrice, sizePriceAdd, makeOrderId, phoneHash, phoneMatchesHash, trackingPayload, orderEmailParams, emailjsConfigured, whatsappIsPlaceholder, storeComingSoon, maxCartQty, sizeStock, productTotalStock, stockDecrements, applyStockDecrement, outboxMatches, isValidNewsletterEmail, findProduct, renderProducts, catalogEmptyState, productCard};

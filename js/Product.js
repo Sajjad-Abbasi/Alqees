@@ -2,10 +2,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const params = new URLSearchParams(location.search);
   const product = findProduct(params.get("id"));
   if (!product){
-    document.title = "Product Not Found - ALQEES";
+    const emptyCatalog = !ALQEES_PRODUCTS.length;
+    document.title = (emptyCatalog ? "First Collection Coming Soon" : "Product Not Found") + " - ALQEES";
     $("#productCode").textContent = "ALQEES";
-    $("#productName").textContent = "Product Not Found";
-    $("#productStock").textContent = "This product could not be found. Please view the Winter or Summer collection.";
+    $("#productName").textContent = emptyCatalog ? "First Collection Coming Soon" : "Product Not Found";
+    /* Hide the empty gallery / size / quantity / price shell so the
+       not-found state reads as one clean, premium message. */
+    [".gallery-wrap", "#sizeRow", ".qty-box", ".action-row", ".sticky-buy"].forEach(sel => {
+      const el = $(sel); if (el) el.style.display = "none";
+    });
+    $$(".accordion").forEach(el => { el.style.display = "none"; });
+    $$("main h3").forEach(el => { if (/Select Size|Quantity/.test(el.textContent)) el.style.display = "none"; });
+    $("#productStock").textContent = ALQEES_PRODUCTS.length
+      ? "This product could not be found. Please view the Winter or Summer collection."
+      : "Our first collection is coming soon. Please check back soon.";
     ["#addToCartBtn", "#buyNowBtn", "#stickyAddBtn", "#qtyMinus", "#qtyPlus"].forEach(sel => {
       const b = $(sel); if (b){ b.disabled = true; if (b.id !== "qtyMinus" && b.id !== "qtyPlus") b.textContent = "Not Available"; }
     });
@@ -16,9 +26,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.title = product.name + " - ALQEES";
   $("#breadcrumbCategory").textContent = product.category;
   $("#breadcrumbCategory").href = "../Shop/Shop.html?category=" + product.category;
-  $("#productCode").textContent = product.code + " · Sample product";
+  $("#productCode").textContent = product.code;
   $("#productName").textContent = product.name;
-  $("#productRating").textContent = "★★★★★ " + product.rating.toFixed(1) + " (sample rating)";
+  $("#productRating").textContent = product.rating ? "★★★★★ " + Number(product.rating).toFixed(1) : "";
   function updatePrice(){
     const price = variantPrice(product, size), old = variantOldPrice(product, size);
     $("#productPrice").textContent = money(price);
@@ -34,7 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const comingSoon = typeof storeComingSoon === "function" && storeComingSoon();
   /* Live per-size stock when an inventory document exists, otherwise
-     the static sample stock. Re-run when inventory finishes loading. */
+     the static catalog stock. Re-run when inventory finishes loading. */
   function refreshStock(){
     const inv = inventoryFor(product);
     const left = sizeStock(product, size);
@@ -45,7 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
       : soldOut ? "Sold out. This piece is not available to order right now."
       : sizeSoldOut ? "Size " + size + " is sold out. Please choose another size."
       : inv ? "In stock: " + left + " left in size " + size + "."
-      : "In stock (sample stock: " + product.stock + ")";
+      : "In stock.";
     ["#addToCartBtn", "#buyNowBtn", "#stickyAddBtn"].forEach(sel => {
       const b = $(sel); if (!b) return;
       b.disabled = comingSoon || soldOut || sizeSoldOut;
@@ -80,7 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const hd = product.images[index].replace("-480.webp", "-1200.webp");
     main.srcset = imagePath(product.images[index]) + " 480w, " + imagePath(large) + " 800w, " + imagePath(hd) + " 1200w";
     main.sizes = "(max-width: 700px) 100vw, 50vw";
-    main.alt = product.name + " sample photo " + (index + 1);
+    main.alt = product.name + " photo " + (index + 1);
     $$(".thumb", thumbs).forEach((t, i) => t.classList.toggle("active", i === index));
   }
   thumbs.innerHTML = product.images.map((img, i) =>

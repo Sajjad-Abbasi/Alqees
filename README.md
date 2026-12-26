@@ -8,9 +8,9 @@ Payment is Cash on Delivery.
 **Live website:** https://alqees.pages.dev/ (Cloudflare Pages)
 - **Backup:** https://sajjad-abbasi.github.io/Alqees/ (GitHub Pages)
 
-> The products currently shown on the website are clearly labelled
-> **sample** products. Real products, photos and prices will replace them
-> before launch.
+> The catalog is currently empty while the first real collection is
+> prepared. The website shows a "First Collection Coming Soon" state
+> until real products are added in `js/products.js`.
 
 ## Features
 

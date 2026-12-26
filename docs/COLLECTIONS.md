@@ -13,7 +13,7 @@ Plus **New In** and **Shop All**.
 ## Size pricing
 - The product price is the **Unstitched** price.
 - Selecting **S**, **M**, or **L** adds the same stitching charge for every stitched size and the price changes instantly on the product page, before Add to Cart.
-- Sample stitching charges are in `js/products.js` in `ALQEES_SIZE_PRICE_ADD`. Change those numbers any time to match real stitching costs.
+- Stitching charges are in `js/products.js` in `ALQEES_SIZE_PRICE_ADD`. Change those numbers any time to match real stitching costs.
 - The selected size and its price are carried into the cart, checkout, and order.
 
 ## Adding products later

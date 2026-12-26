@@ -60,7 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
-  $("#statWishlist").textContent = wishlist.length;
+  $("#statWishlist").textContent = wishlist.map(findProduct).filter(Boolean).length;
   $("#statCart").textContent = cart.reduce((s, i) => s + i.qty, 0);
   drawOrders(orders, "");
   const wished = wishlist.map(findProduct).filter(Boolean);

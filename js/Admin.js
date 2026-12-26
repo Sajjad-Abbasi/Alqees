@@ -171,6 +171,10 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadStock(){
     const box = $("#adminStock");
     if (!box) return;
+    if (!ALQEES_PRODUCTS.length){
+      box.innerHTML = `<div class="empty">No products yet. Add real products in js/products.js first, then initialize live stock here.</div>`;
+      return;
+    }
     if (!isOwnerSignedIn){
       box.innerHTML = `<div class="empty">Please sign in with the store owner account to view and edit live stock.</div>`;
       return;
@@ -189,7 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
             aria-label="${escapeHtml(p.code)} stock size ${size}"
             style="width:84px;min-height:44px;border:1px solid #ddd;border-radius:10px;padding:8px"></td>`;
           return `<tr><td><strong>${escapeHtml(p.code)}</strong><br><small>${escapeHtml(p.name)}</small>
-            <br><small>${stock ? "Live stock" : "Not initialized (sample stock shown)"}</small></td>
+            <br><small>${stock ? "Live stock" : "Not initialized (catalog stock shown)"}</small></td>
             ${ALQEES_SIZES.map(cell).join("")}
             <td><button class="btn light" data-save-stock="${p.id}">Save Stock</button></td></tr>`;
         }).join("")}</tbody></table></div>`;
@@ -226,6 +230,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("#initStockBtn")?.addEventListener("click", async e => {
     const msg = $("#stockMsg");
+    if (!ALQEES_PRODUCTS.length){
+      if (msg) msg.textContent = "No products yet, so there is no stock to initialize. Add real products first.";
+      return;
+    }
     if (!isOwnerSignedIn){
       if (msg) msg.textContent = "Please sign in with the store owner account first.";
       return;
@@ -296,10 +304,11 @@ document.addEventListener("DOMContentLoaded", () => {
     link.href = URL.createObjectURL(blob); link.download = "alqees-orders.json"; link.click();
     URL.revokeObjectURL(link.href);
   });
-  $("#adminProducts").innerHTML = `<div class="table-wrap"><table class="data-table">
-    <thead><tr><th>Code</th><th>Product</th><th>Category</th><th>Price</th><th>Sample Stock</th></tr></thead><tbody>
+  $("#adminProducts").innerHTML = ALQEES_PRODUCTS.length ? `<div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Code</th><th>Product</th><th>Category</th><th>Price</th><th>Stock</th></tr></thead><tbody>
     ${ALQEES_PRODUCTS.map(p => `<tr><td>${escapeHtml(p.code)}</td><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.category)}</td><td>${money(p.price)}</td><td>${p.stock}</td></tr>`).join("")}
-    </tbody></table></div><p class="muted">To edit products, update <strong>js/products.js</strong>. Live per-size stock is edited in the Stock section above.</p>`;
+    </tbody></table></div><p class="muted">To edit products, update <strong>js/products.js</strong>. Live per-size stock is edited in the Stock section above.</p>`
+    : `<div class="empty">No products yet. The catalog is empty until real products are added in <strong>js/products.js</strong>.</div>`;
   drawLocal();
   initCloud();
 });

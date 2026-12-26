@@ -19,8 +19,8 @@ For each real product, prepare:
 - [ ] Stock quantity
 - [ ] Short, honest description
 
-Then copy one sample product block in `js/products.js`, change the values,
-and remove sample products as real ones replace them. Sample ratings must
+Then add one real product object in `js/products.js` following the
+commented example there. The catalog is empty until then. Ratings must
 also be removed or replaced; never publish invented reviews.
 
 ## Business details (fill in `ALQEES_CONFIG` in `js/products.js`)
@@ -39,7 +39,7 @@ Until these are filled in, the website hides them or shows
 
 ## Before real launch
 
-- [ ] Replace every sample product and sample photo
+- [ ] Add real products and real photos (catalog is currently empty)
 - [x] Create the owner's own Firebase project (see `FIREBASE-SETUP.md`)
 - [ ] Place one full test order on a phone and check tracking
 - [ ] Confirm delivery charge, delivery time and exchange/return policy text

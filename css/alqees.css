@@ -124,6 +124,9 @@ button{cursor:pointer}
 .search-result{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;padding:8px;border-radius:14px;background:#fff}
 .search-result img{width:54px;height:68px;object-fit:cover;border-radius:9px}
 .empty{padding:34px 12px;text-align:center;color:var(--muted)}
+.empty-catalog{grid-column:1/-1;border:1px solid var(--line);border-radius:var(--radius);background:#fff;padding:56px 20px}
+.empty-catalog h3{font-family:Jost,system-ui,sans-serif;color:var(--ink);font-size:clamp(1.6rem,5vw,2.4rem);margin:10px 0 8px;font-weight:600}
+.empty-catalog p{margin:0 auto;max-width:440px}
 .floating-btn{position:fixed;right:16px;bottom:16px;z-index:60;width:54px;height:54px;border:0;border-radius:50%;background:var(--maroon);color:#fff;box-shadow:var(--shadow);font-size:1.25rem;opacity:0;pointer-events:none;transition:.25s}
 .floating-btn.show{opacity:1;pointer-events:auto}
 body.locked{overflow:hidden}

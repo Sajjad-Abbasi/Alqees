@@ -5,7 +5,7 @@ The store is built to open fast and use little RAM, even on low-end phones and s
 ## What is already optimized
 - No heavy framework. Plain HTML, CSS and JavaScript only.
 - Small shared CSS/JS files, loaded with `defer` so they do not block the page.
-- Sample images are resized WebP files: 480px for product cards, 800px for normal hero/product views, and 1200px HD versions for large/high-DPI screens and zoom. The browser downloads only the size it needs, so images stay sharp without wasting RAM or data.
+- Images are resized WebP files: 480px for product cards, 800px for normal hero/product views, and 1200px HD versions for large/high-DPI screens and zoom. The browser downloads only the size it needs, so images stay sharp without wasting RAM or data.
 - Images below the first screen use lazy loading and async decoding.
 - The first hero image is prioritized; other hero slides load later.
 - Hero autoplay pauses when the tab is hidden, when reduced motion is on, or when Data Saver is on.

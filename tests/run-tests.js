@@ -14,13 +14,19 @@ const A = sandbox.module.exports, P = vm.runInContext("ALQEES_PRODUCTS", sandbox
 
 (async () => {
   await ok("coming-soon guard on", () => assert.strictEqual(A.storeComingSoon(), true));
-  await ok("size pricing AQ-02", () => { const p=P.find(x=>x.id===2);
+  await ok("catalog empty, no sample products", () => {
+    assert.strictEqual(P.length,0); assert.strictEqual(A.findProduct(1),undefined);
+    const el={innerHTML:""}; A.renderProducts(el,[]);
+    assert.ok(el.innerHTML.includes("First Collection Coming Soon"));
+    assert.ok(!/AQ-0[1-8]|Sample|Rs\./.test(el.innerHTML)); });
+  await ok("size pricing synthetic product", () => { const p={price:6999,oldPrice:9990,stock:10};
     assert.strictEqual(A.variantPrice(p,"Unstitched"),6999);
-    ["S","M","L"].forEach(s=>assert.strictEqual(A.variantPrice(p,s),8499)); });
+    ["S","M","L"].forEach(s=>assert.strictEqual(A.variantPrice(p,s),8499));
+    assert.strictEqual(A.variantOldPrice(p,"M"),11490); });
   await ok("cart subtotal + qty cap", () => {
-    assert.strictEqual(A.cartSubtotal([{id:2,size:"M",qty:2}]),16998);
+    assert.strictEqual(A.cartSubtotal([{id:2,size:"M",qty:2}]),0); /* empty catalog: unknown items add nothing */
     assert.strictEqual(A.maxCartQty({stock:50}),10); assert.strictEqual(A.maxCartQty({stock:3}),3); });
-  await ok("addToCart blocked in coming-soon", () => assert.strictEqual(A.addToCart(2,"M",1).length,0));
+  await ok("addToCart blocked (coming-soon + empty catalog)", () => assert.strictEqual(A.addToCart(1,"M",1).length,0));
   await ok("order IDs format+unique", () => { const s=new Set();
     for(let i=0;i<5000;i++){ const id=A.makeOrderId(); assert.match(id,/^AQ-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/); s.add(id);} assert.strictEqual(s.size,5000); });
   await ok("phone hash stable+normalized", async () => {
@@ -38,7 +44,7 @@ const A = sandbox.module.exports, P = vm.runInContext("ALQEES_PRODUCTS", sandbox
     assert.ok(!(await A.phoneMatchesHash("03011111111","AQ-ABC234",salted))); });
   await ok("tracking payload has no PII, carries courier", async () => {
     const o={id:"AQ-ABC234",status:"Shipped",courierTracking:"TCS-123",customer:{name:"X",phone:"0300",email:"a@b.c"},
-      items:[{id:1,code:"AQ-01",name:"N",size:"M",qty:1,price:100}],subtotal:100,total:100,
+      items:[{id:101,code:"AQ-101",name:"N",size:"M",qty:1,price:100}],subtotal:100,total:100,
       deliveryCharge:null,deliveryNote:"",paymentMethod:"Cash on Delivery",createdAt:"2026-01-01"};
     const t=A.trackingPayload(o,"a".repeat(64));
     assert.ok(!("customer" in t)); assert.ok(!JSON.stringify(t).includes("a@b.c"));
@@ -54,12 +60,12 @@ const A = sandbox.module.exports, P = vm.runInContext("ALQEES_PRODUCTS", sandbox
     assert.strictEqual(A.applyStockDecrement(stock,{Unstitched:0,S:0,M:0,L:1}),null); /* L already 0 */ });
   await ok("createOrder uid + fulfilment fields", () => {
     const cust={name:"Test",phone:"03000000000",city:"Lahore",address:"Test address here",note:"",email:""};
-    const guest=A.createOrder(cust,[{id:1,size:"M",qty:1}]);
+    const guest=A.createOrder(cust,[]); /* empty catalog: no items to order */
     assert.strictEqual(guest.uid,null); assert.strictEqual(guest.courierTracking,"");
     assert.strictEqual(guest.confirmationNote,""); assert.strictEqual(guest.status,"Pending");
-    const signed=A.createOrder(cust,[{id:1,size:"M",qty:1}],{uid:"uid-123"});
+    const signed=A.createOrder(cust,[],{uid:"uid-123"});
     assert.strictEqual(signed.uid,"uid-123");
-    const retry=A.createOrder(cust,[{id:1,size:"M",qty:1}],{uid:"uid-123",id:guest.id});
+    const retry=A.createOrder(cust,[],{uid:"uid-123",id:guest.id});
     assert.strictEqual(retry.id,guest.id); /* deterministic id for outbox retry */ });
   await ok("outbox match = same phone + cart only", () => {
     const order={customer:{phone:"0300-0000000"},items:[{id:1,size:"M",qty:1},{id:2,size:"S",qty:2}]};
@@ -81,7 +87,8 @@ const A = sandbox.module.exports, P = vm.runInContext("ALQEES_PRODUCTS", sandbox
     const setup=fs.readFileSync(path.join(root,"docs/FIREBASE-SETUP.md"),"utf8");
     assert.ok(setup.includes("match /inventory/"),"setup rules copy synced"); });
   await ok("sitemap + canonical", () => { const s=fs.readFileSync(path.join(root,"sitemap.xml"),"utf8");
-    for(let i=1;i<=8;i++) assert.ok(s.includes("id="+i),"sitemap id "+i);
+    assert.ok(!s.includes("Product.html?id="),"no product URLs while catalog empty");
+    assert.ok(s.includes("Shop.html?category=winter")&&s.includes("Shop.html?category=summer"));
     assert.ok(fs.readFileSync(path.join(root,"index.html"),"utf8").includes('rel="canonical"')); });
   console.log(`\nAll ${pass} tests passed.`);
 })().catch(e => { console.error("FAIL:", e.message); process.exit(1); });

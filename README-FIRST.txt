@@ -22,8 +22,8 @@ WHAT IS INCLUDED
 - firebase.js is now an empty template for the owner's OWN project.
   Nothing is sent to the old template author's Firebase project.
   Orders currently save in the customer's browser only.
-- Sample products are clearly labelled. Edit js/products.js to replace
-  them one at a time. See docs/CONTENT-CHECKLIST.md.
+- The catalog is empty (no sample products) until real products are
+  added. Edit js/products.js to add them. See docs/CONTENT-CHECKLIST.md.
 
 HOW TO INSTALL
 1. Extract the zip file.

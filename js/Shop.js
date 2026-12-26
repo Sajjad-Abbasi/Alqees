@@ -19,13 +19,14 @@ document.addEventListener("DOMContentLoaded",()=>{
     let list=ALQEES_PRODUCTS.filter(p=>
       (category==="all"||p.category===category) &&
       p.price<=Number(priceRange.value) &&
-      (!ratingFilter.checked||p.rating>=4.8) &&
+      (!ratingFilter.checked||Number(p.rating)>=4.8) &&
       (!startQuery||(p.name+" "+p.code+" "+p.category).toLowerCase().includes(startQuery))
     );
     if(sortSelect.value==="low") list=[...list].sort((a,b)=>a.price-b.price);
     if(sortSelect.value==="high") list=[...list].sort((a,b)=>b.price-a.price);
-    if(sortSelect.value==="rating") list=[...list].sort((a,b)=>b.rating-a.rating);
-    resultCount.textContent=list.length+(list.length===1?" product":" products")+(category!=="all"&&list.length===0?" in this collection yet. Please view all collections.":"");
+    if(sortSelect.value==="rating") list=[...list].sort((a,b)=>(Number(b.rating)||0)-(Number(a.rating)||0));
+    resultCount.textContent=ALQEES_PRODUCTS.length===0 ? "First Collection Coming Soon"
+      : list.length+(list.length===1?" product":" products")+(category!=="all"&&list.length===0?" in this collection yet. Please view all collections.":"");
     renderProducts(document.getElementById("shopProducts"),list);
   }
   document.querySelectorAll('input[name="category"]').forEach(el=>el.addEventListener("change",apply));
